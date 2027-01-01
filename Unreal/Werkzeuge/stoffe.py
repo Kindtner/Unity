@@ -1,5 +1,5 @@
 # Baut alle Materialien des Spiels nach /Game/Stoffe. Aufruf: alles oder einzelne Namen ueber die Umgebungsvariable STOFFE.
-import os
+import os, time
 import unreal
 
 LIB, ME, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
@@ -7,8 +7,8 @@ TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 PFAD = '/Game/Stoffe'
 NUR = [s for s in os.environ.get('STOFFE', '').split(',') if s]
 AUS = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3, 4: unreal.CustomMaterialOutputType.CMOT_FLOAT4}
-WEISS, NORMAL = '/Engine/EngineResources/WhiteSquareTexture', '/Engine/EngineMaterials/FlatNormal'
-bericht = []
+WEISS, NORMAL = '/Engine/EngineResources/WhiteSquareTexture', '/Engine/EngineMaterials/DefaultNormal'
+bericht, START = [], time.time()
 
 
 def ex(name): return getattr(unreal, 'MaterialExpression' + name)
@@ -138,7 +138,7 @@ if (fw > .01) { float3 g = pow(abs(n0), 5); g /= g.x + g.y + g.z; float q = 6.5;
 float nass = smoothstep(1.0 + mittel * .8, .05, m.z); nass = max(nass, Naesse * (.55 + .45 * mittel)); c = lerp(c, c * float3(.52, .50, .48), nass * .85); float rau = lerp(saturate(a.g * 1.05 + .08), .32, nass * .75);
 float pfuetze = smoothstep(.55, .9, Naesse) * smoothstep(.60, .68, mittel + acker * .12) * smoothstep(.97, .995, n0.z) * step(1, m.z); rau = lerp(rau, .04, pfuetze); wn = normalize(lerp(wn, n0, pfuetze)); c = lerp(c, c * .45, pfuetze); c = lerp(c, c * float3(.55, .72, .70), smoothstep(0, -6, m.z));
 // Asche und Brandspuren
-c = lerp(c, float3(.018, .016, .015), saturate(k.b * 1.3) * (.65 + .35 * fein)); 
+c = lerp(c, float3(.018, .016, .015), saturate(k.b * 1.3) * (.65 + .35 * fein));
 // Schnee legt sich auf flache Stellen, auf den Gipfeln bleibt er immer
 float gipfel = smoothstep(44, 58, m.z + (gross - .5) * 16); float sw = saturate((max(Schnee, gipfel) * 1.5 - (1 - l * 1.5) * .35 - .12) * 2) * smoothstep(.55, .80, wn.z + (mittel - .5) * .2) * (1 - .55 * acker * (1 - gipfel)) * step(.4, m.z);
 if (sw > .01) { f.Lage(FirnC, FirnN, FirnA, S, u / 4, ua / 4, ub / 4, fern, c2, n2, a2); c = lerp(c, lerp(.74, .90, c2), sw); rau = lerp(rau, .62, sw); wn = normalize(lerp(wn, normalize(n0 + float3(n2 * .7, 0)), sw)); a.r = lerp(a.r, 1, sw); }
@@ -172,7 +172,7 @@ float3 d = f.Duenung(p, T, kraft, Wind.xy, tief, st); d.z += f.Brandung(p, T, -k
 float fuss = max(length(Px.xy), length(Py.xy)) * .01; float w0 = atan2(Wind.y, Wind.x), L = 5.2, rest = 0; float2 q = p, g = 0;
 // viele kleine Wellen, die sich gegenseitig verziehen; zu feine gehen in Rauheit ueber
 for (int i = 0; i < 20; i++) { float a = w0 + (f.H(float2(i, 3.7)) - .5) * 3.6; float2 r = float2(cos(a), sin(a)); float kk = 6.2832 / L, ph = kk * dot(r, q) - sqrt(9.81 * kk) * T * 1.0 + i * 3.1; float e = exp(sin(ph) - 1), c = cos(ph); float A = .050 * lerp(.45, 1, saturate(kraft)); float sicht = saturate(1.6 - fuss * 3.2 / L); g += r * e * c * A * sicht; rest += (1 - sicht) * A * A * .30; q += r * e * c * L * .030; L *= .80; }
-float2 alle = st + g * (.55 + .6 * Wind.z); 
+float2 alle = st + g * (.55 + .6 * Wind.z);
 float bra = f.Brandung(p, T, -k.r, Wind.z) * offen; float e1 = .12; float2 gb = float2(f.Brandung(p + float2(e1, 0), T, -Tiefe.SampleLevel(TiefeSampler, uv + float2(e1, 0) / 1200, 0).r, Wind.z), f.Brandung(p + float2(0, e1), T, -Tiefe.SampleLevel(TiefeSampler, uv + float2(0, e1) / 1200, 0).r, Wind.z)); alle += (gb * offen - bra) / e1 * .8;
 // Schaum: am Saum, auf brechenden Kaemmen und bei Sturm
 float2 z = p + d.xy * 1.2; float zell = 1; for (int o = 0; o < 2; o++) { float2 b = z * (o ? 3.1 : 1.15) + T * float2(.05, .03); float2 ib = floor(b), fb = frac(b); float mn = 1, m2 = 1; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 c0 = float2(x, y); float2 h = float2(f.H(ib + c0), f.H(ib + c0 + 17.3)); h = .5 + .42 * sin(T * .6 + 6.28 * h); float dd = length(c0 + h - fb); if (dd < mn) { m2 = mn; mn = dd; } else m2 = min(m2, dd); } zell = min(zell, smoothstep(.02, .26, m2 - mn)); }
@@ -195,7 +195,7 @@ def wind(s, biegen, flattern, hoehe):
 def pflanze():
     """Blaetter, Nadeln, Gras: lichtdurchlaessig, im Wind, mit Jahreszeiten."""
     s = Stoff('M_Pflanze', shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, opacity_mask_clip_value=.33, max_world_position_offset_displacement=120.0); lp = wind(s, 20, .6, 800); uv = s.n('TextureCoordinate')
-    f, n, a, m = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=LIB.load_asset(NORMAL), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), s.n('TextureSampleParameter2D', parameter_name='Durchsicht', texture=LIB.load_asset(WEISS))
+    f, n, a, m = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=unreal.load_object(None, NORMAL + '.DefaultNormal'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), s.n('TextureSampleParameter2D', parameter_name='Durchsicht', texture=LIB.load_asset(WEISS))
     for e in (f, n, a, m): ME.connect_material_expressions(uv, '', e, 'UVs')
     j = s.welt('Jahreszeit')
     c = s.code(RAUSCH + '''};
@@ -210,7 +210,7 @@ def fest(name='M_Fest', bewegt=False):
     """Fels, Rinde und Gegenstaende mit eigener Textur; Moos und Schnee legen sich darauf."""
     s = Stoff(name, max_world_position_offset_displacement=120.0 if bewegt else 0.0); uv = s.n('TextureCoordinate')
     if bewegt: wind(s, 20, 0, 800)
-    f, n, a = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=LIB.load_asset(NORMAL), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    f, n, a = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=unreal.load_object(None, NORMAL + '.DefaultNormal'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     for e in (f, n, a): ME.connect_material_expressions(uv, '', e, 'UVs')
     nw = s.n('Transform', transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); ME.connect_material_expressions(n, 'RGB', nw, '')
     c = s.code(RAUSCH + '''};
@@ -228,7 +228,7 @@ BAUSTOFFE = {  # Textur, Kachel in Metern, Ton, Streuung, Metall, Rauheit mal, G
 
 def bau():
     s = Stoff('M_Bau', two_sided=False, max_world_position_offset_displacement=40.0); vc = s.n('VertexColor'); uv0 = s.n('TextureCoordinate'); kachel, gedreht = s.zahl('Kachel', 2), s.zahl('Gedreht', 0); uv = s.code('float2 u = UV / max(K, .01); return G > .5 ? float2(u.y, u.x) : u;', 2, UV=uv0, K=kachel, G=gedreht)
-    f, n, a = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=LIB.load_asset(NORMAL), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    f, n, a = s.n('TextureSampleParameter2D', parameter_name='Farbe', texture=LIB.load_asset(WEISS)), s.n('TextureSampleParameter2D', parameter_name='Normale', texture=unreal.load_object(None, NORMAL + '.DefaultNormal'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), s.n('TextureSampleParameter2D', parameter_name='ARM', texture=LIB.load_asset(WEISS), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     for e in (f, n, a): ME.connect_material_expressions(uv, '', e, 'UVs')
     lp = s.n('LocalPosition'); p = s.ort(); nv = s.n('VertexNormalWS'); brand, team, grund = s.zahl('Brand', 0, 0), s.zahl('Team', 0, 1), s.zahl('Grund', 0, 2)
     c = s.code(RAUSCH + '''};
@@ -286,7 +286,8 @@ def natur():
         alle = [LIB.load_asset(p) for p in LIB.list_assets('/Game/Natur/' + name)]; tex = {a.get_name().lower(): a for a in alle if isinstance(a, unreal.Texture2D)}
         for netz in (a for a in alle if isinstance(a, unreal.StaticMesh)):
             g = netz.get_bounding_box(); hoehe = max(20, g.max.z); gras = name.startswith(('grass', 'dandelion', 'celandine')); busch = name.startswith(('shrub', 'fern')); baum = 'tree_0' in name or 'sapling' in name or name.startswith('island_tree') or name == 'tree_small_02'
-            baum = baum and 'dead' not in name
+            baum = baum and 'dead' not in name; stoffe = []
+            if time.time() - START > 400: bericht.append('OFFEN ab ' + name); return
             for nr, sm in enumerate(netz.get_editor_property('static_materials')):
                 slot = str(sm.get_editor_property('material_slot_name')).lower(); mi = 'MI_%s' % slot; blatt = gras or busch or any(x in slot for x in ('leaves', 'twig')); kern = slot.replace('_branches_dead', '_branches').replace('_dead_branches', '_bark').replace('_trunk_c', '_bark')
                 def finde(*arten):
@@ -305,12 +306,8 @@ def natur():
                     nadel = any(x in name for x in ('fir', 'pine')); werte = dict(Hoehe=hoehe, Laub=1 if baum and not nadel else .5 if busch else 0, Gras=1 if gras else .5 if busch else 0, Flattern=.5 if baum else .25, Biegen=34 if baum else 9 if busch else 7, Leuchten=.35 if nadel else .6)
                 else: werte = dict(Hoehe=hoehe, Biegen=34, Moos=.5 if baum else .6) if baum else dict(Moos=.25 if 'coast' in name or 'sand' in name else .0 if name.startswith(('wooden', 'wicker', 'kite')) else .6, Gipfel=0 if name.startswith(('wooden', 'wicker', 'kite')) else 1)
                 for q, w in werte.items(): ME.set_material_instance_scalar_parameter_value(i, q, w)
-                ME.update_material_instance(i); LIB.save_loaded_asset(i); netz.set_material(nr, i)
-            n = netz.get_editor_property('nanite_settings')
-            if baum or busch or gras:
-                try: n.set_editor_property('shape_preservation', unreal.NaniteShapePreservation.VOXELIZE if baum else unreal.NaniteShapePreservation.PRESERVE_AREA)
-                except Exception as e: bericht.append('Nanite: %s' % e)
-            netz.set_editor_property('nanite_settings', n); LIB.save_loaded_asset(netz)
+                ME.update_material_instance(i); LIB.save_loaded_asset(i); stoffe.append(i)
+            unreal.Werkzeug.setze_stoffe(netz, stoffe, 2 if baum else 1 if busch or gras else 0)
         bericht.append('Natur %s ok' % name)
 
 
