@@ -46,3 +46,17 @@ texture snow_02 4k
 texture gravelly_sand 4k
 texture medieval_blocks_02 2k
 texture plastered_stone_wall 2k
+texture white_plaster_02 2k
+texture rough_plaster_broken 2k
+texture rustic_stone_wall_02 2k
+texture seaworn_sandstone_brick 2k
+texture plastered_wall 2k
+texture red_plaster_weathered 2k
+texture weathered_brown_planks 2k
+texture bark_brown_02 2k
+texture reed_roof_04 2k
+texture rough_linen 2k
+texture brown_leather 2k
+texture stone_pathway 2k
+texture farm_furrows 2k
+texture burned_ground_01 2k

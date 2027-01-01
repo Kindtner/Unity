@@ -22,6 +22,7 @@ foreach ($zeile in Get-Content (Join-Path $PSScriptRoot 'natur.txt')) {
             $pfad = [IO.Path]::GetFullPath((Join-Path $ordner $p.Name)); if (-not $pfad.StartsWith($ordner)) { throw "Unerwarteter Pfad $($p.Name)" }
             Save-Datei $p.Value.url $pfad $p.Value.size
         }
+        foreach ($p in $d.PSObject.Properties) { if ($p.Name -match '(?i)alpha$' -and $p.Value.$stufe.jpg) { Save-Datei $p.Value.$stufe.jpg.url (Join-Path $ordner ('durchsicht_' + $p.Name.ToLower() + '.jpg')) $p.Value.$stufe.jpg.size } }
     } else {
         foreach ($k in @(@('Diffuse', 'farbe'), @('nor_dx', 'normal'), @('arm', 'arm'), @('Displacement', 'hoehe'))) {
             $j = $d.($k[0]).$stufe.jpg; if ($j) { Save-Datei $j.url (Join-Path $Ziel "Boeden\$($name)_$($k[1]).jpg") $j.size }
