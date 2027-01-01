@@ -45,7 +45,7 @@ void Simulation::BaueStadt(V2 p, int st, const char* name)
 }
 void Simulation::Nachschub(Stadt& s)
 {
-	const float q = w.Wert(); const Kaempfer a = s.stufe > 1 && q < .25f ? Kaempfer::Jaguar : q > .84f ? Kaempfer::Priester : Kaempfer::Krieger;
+	const float q = w.Wert(); const Kaempfer a = s.stufe > 1 && q < .25f ? Kaempfer::Jaguar : q > .84f ? Kaempfer::Priester : q > .62f ? Kaempfer::Schuetze : Kaempfer::Krieger;
 	const float t = w.Von(0, 6.28f), r = w.Von(14, 18); NeuerMensch(1, s.p + V2{std::cos(t) * r, std::sin(t) * r}, Rolle::Soldat, a, &s);
 }
 void Simulation::LegeOrte()
@@ -76,11 +76,11 @@ V2 Simulation::Nahe(V2 p)
 // ---------- Auskünfte ----------
 int Simulation::Zahl(const char* id) const { int n = 0; for (const Bau* b : bauten) if (b->team == 0 && b->steht && b->Fertig() && b->Ist(id)) n++; return n; }
 bool Simulation::Habe(const char* id) const { for (const Bau* b : bauten) if (b->team == 0 && b->steht && b->Fertig() && b->Ist(id)) return true; return false; }
-int Simulation::Lagerplatz() const { return 200 + 250 * Zahl("lager"); }
+int Simulation::Lagerplatz() const { return 200 + 250 * Zahl("lager") + 200 * Zahl("speicher"); }
 int Simulation::Wohnraum() const { int n = 10; for (const Bau* b : bauten) if (b->team == 0 && b->steht && b->Fertig()) n += b->art->wohnen; return n; }
 int Simulation::Volk() const { int n = 0; for (const Mensch* m : leute) if (m->team == 0 && m->Lebt() && m->art != Kaempfer::Ahne) n++; return n; }
-int Simulation::MaxGlaube() const { return 100 + (Habe("tempel") ? 100 : 0) + 15 * std::min(6, Zahl("schrein")); }
-float Simulation::Einfluss() const { return float(66 + (Habe("tempel") ? 32 : 0) + 12 * std::min(5, Zahl("schrein")) + std::min(40, tagZahl * 2)); }
+int Simulation::MaxGlaube() const { return 100 + (Habe("tempel") ? 100 : 0) + (Habe("koloss") ? 100 : 0) + 15 * std::min(6, Zahl("schrein")); }
+float Simulation::Einfluss() const { return float(66 + (Habe("tempel") ? 32 : 0) + (Habe("koloss") ? 64 : 0) + 12 * std::min(5, Zahl("schrein")) + std::min(40, tagZahl * 2)); }
 float Simulation::Nacht() const { return 1 - Weich(.21f, .29f, tag) * (1 - Weich(.73f, .81f, tag)); }
 bool Simulation::ImEinfluss(V2 p) const
 {
@@ -103,10 +103,16 @@ std::string Simulation::BauHindernis(const BauArt& a, V2 p, bool kosten) const
 {
 	if (kosten && vorrat[0] < float(a.holz)) return "Es fehlt Holz";
 	if (kosten && vorrat[1] < float(a.erz)) return "Es fehlt Erz";
+	if (!a.baubar) return "Das kann niemand bauen";
 	if (!ImEinfluss(p)) return "Außerhalb deines Einflusses";
 	if (!welt.Begehbar(p)) return "Hier kann niemand bauen";
 	float hmin = 99, hmax = -99; for (int i = 0; i < 8; i++) { const float h = welt.H(p + Richtung(float(i) * .785f) * (a.radius * .8f)); hmin = std::min(hmin, h); hmax = std::max(hmax, h); }
-	if (hmin < .3f) return "Zu nah am Wasser";
+	if (a.id == "fischer")
+	{
+		bool ufer = false; for (int i = 0; i < 16; i++) if (welt.H(p + Richtung(float(i) * .3927f) * (a.radius + 5)) < -.2f) ufer = true;
+		if (!ufer) return "Muss am Ufer stehen";
+	}
+	else if (hmin < .3f) return "Zu nah am Wasser";
 	if (hmax - hmin > a.radius * .62f) return "Zu steil";
 	const bool mauer = a.id == "mauer" || a.id == "tor";
 	for (const Bau* b : bauten) if (b->steht && Abstand(b->p, p) < (mauer && (b->Ist("mauer") || b->Ist("tor")) ? 6.6f : b->art->radius + a.radius)) return "Zu dicht an " + b->art->name;
@@ -155,7 +161,7 @@ std::string Simulation::Befehl(const std::vector<Mensch*>& wer, V2 p)
 		{
 			m.posten.reset();
 			if (!haus->Fertig()) GibRolle(m, Rolle::Bau);
-			else if (haus->Ist("farm")) { GibRolle(m, Rolle::Nahrung); m.bau = haus; }
+			else if (haus->Ist("farm") || haus->Ist("fischer")) { GibRolle(m, Rolle::Nahrung); m.bau = haus; }
 			else if (haus->Ist("mine")) { GibRolle(m, Rolle::Erz); m.bau = haus; }
 			else if (haus->art->gruppe == Gruppe::Glaube) { GibRolle(m, Rolle::Gebet); m.bau = haus; }
 			t = Daten::RolleName[int(m.rolle)];
@@ -212,9 +218,20 @@ void Simulation::NeuesWetter()
 void Simulation::JedeSekunde()
 {
 	const int lp = Lagerplatz(); for (float& v : vorrat) v = Klemm(v, 0, float(lp));
-	const int volk = Volk(); vorrat[2] = std::max(0.f, vorrat[2] - float(volk) * .012f);
+	const int volk = Volk(); vorrat[2] = std::max(0.f, vorrat[2] - float(volk) * .012f * (Habe("speicher") ? .8f : 1));
 	if (vorrat[2] <= 0 && w.Wert() < .05f) for (Mensch* m : leute) if (m->team == 0 && m->Lebt() && !m->Soldat()) { Verletze(*m, 12); Melde(Was::Alarm, m->p, "Dein Volk hungert!"); break; }
-	geburt -= Habe("taverne") ? 1.5f : 1;
+	// In der Not hilft sich das Volk selbst: Wer entbehrlich ist, sucht Nahrung.
+	notruf -= 1;
+	if (vorrat[2] < 12 + float(volk) * .25f && notruf <= 0)
+	{
+		notruf = 4; Rolle von = Rolle::Nahrung; int meiste = 1; for (const Rolle r : {Rolle::Erz, Rolle::Holz, Rolle::Gebet}) { const int n = Arbeiter(r); if (n > meiste) { meiste = n; von = r; } }
+		if (von != Rolle::Nahrung) for (Mensch* m : leute) if (m->team == 0 && m->Lebt() && !m->Soldat() && m->rolle == von && !m->ort && m->menge == 0 && m->tun != Tun::Gehalten && m->tun != Tun::Flug) { GibRolle(*m, Rolle::Nahrung); if (!notGemeldet) Melde(Was::Alarm, m->p, "Die Nahrung geht aus. Einige Leute suchen jetzt Essen"); notGemeldet = true; break; }
+	}
+	if (vorrat[2] > 90) notGemeldet = false;
+	geburt -= (Habe("taverne") ? 1.5f : 1) + (Habe("garten") ? .15f : 0);
+	vorrat[2] = std::min(float(lp), vorrat[2] + .16f * float(Zahl("weinberg")) * (Zeit4() == Jahreszeit::Winter ? .3f : 1));
+	const bool heilhaus = Habe("heilhaus"), arena = Habe("arena");
+	if (heilhaus || arena) for (Mensch* m : leute) if (m->team == 0 && m->Lebt() && m->leben < m->maxLeben) m->leben = std::min(m->maxLeben, m->leben + (heilhaus ? 1.5f : 0) + (arena && m->Soldat() ? 2.f : 0));
 	if (geburt <= 0)
 	{
 		geburt = 24;
@@ -227,7 +244,7 @@ void Simulation::JedeSekunde()
 			const Mensch& m = NeuerMensch(0, p, r, Kaempfer::Keiner, nullptr); Melde(Was::Geburt, p, m.name + " gehört jetzt zu deinem Volk");
 		}
 	}
-	glaube = Klemm(glaube + .10f + .09f * float(Zahl("schrein")), 0, float(MaxGlaube()));
+	glaube = Klemm(glaube + .10f + .09f * float(Zahl("schrein")) + .35f * float(Zahl("theater")), 0, float(MaxGlaube()));
 	if (Habe("markt"))
 	{
 		int a = 0, b = 0; for (int i = 1; i < 3; i++) { if (vorrat[i] > vorrat[a]) a = i; if (vorrat[i] < vorrat[b]) b = i; }

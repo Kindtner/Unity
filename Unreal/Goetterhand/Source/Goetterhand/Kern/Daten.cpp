@@ -24,7 +24,7 @@ const std::vector<BauArt>& Daten::Bauten()
 		B("markt", "Markt", Gruppe::Wirtschaft, "building_market", 8.5f, 7, 70, 20, 240, "Tauscht Überschüsse gegen das, was gerade fehlt.");
 		{ BauArt& a = B("turm", "Wachturm", Gruppe::Militaer, "building_tower_A", 8, 4, 45, 35, 380, "Schießt Pfeile auf Feinde."); a.reichweite = 36; a.schaden = 15; }
 		{ BauArt& a = B("grossturm", "Wehrturm", Gruppe::Militaer, "building_tower_B", 9, 4.6f, 70, 70, 560, "Große Reichweite, doppelter Schaden."); a.reichweite = 44; a.schaden = 30; }
-		{ BauArt& a = B("katapult", "Katapultturm", Gruppe::Militaer, "building_tower_catapult", 9, 4.6f, 90, 90, 560, "Schleudert Felsen auf Gruppen."); a.reichweite = 60; a.schaden = 48; }
+		{ BauArt& a = B("katapult", "Katapultturm", Gruppe::Militaer, "building_tower_catapult", 9, 4.6f, 90, 90, 560, "Schleudert Felsen auf Gruppen."); a.reichweite = 60; a.schaden = 48; a.takt = 4; }
 		{ BauArt& a = B("kaserne", "Kaserne", Gruppe::Militaer, "building_barracks", 9.5f, 8, 80, 50, 520, "Bildet Hopliten aus."); a.ausbildung = {{Kaempfer::Hoplit, 10, 20, 15, 14.f}}; }
 		{ BauArt& a = B("schiessplatz", "Schießplatz", Gruppe::Militaer, "building_archeryrange", 9, 8, 75, 25, 380, "Bildet Bogenschützen aus."); a.ausbildung = {{Kaempfer::Bogen, 25, 5, 15, 13.f}}; }
 		{ BauArt& a = B("burg", "Zitadelle", Gruppe::Militaer, "building_castle", 12, 12.5f, 220, 260, 1900, "Festung: schießt, bildet Reiter und Hopliten aus, Platz für 10."); a.reichweite = 46; a.schaden = 36; a.wohnen = 10; a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 18.f}, {Kaempfer::Hoplit, 10, 20, 15, 9.f}}; }
@@ -32,7 +32,28 @@ const std::vector<BauArt>& Daten::Bauten()
 		B("tor", "Tor", Gruppe::Militaer, "wall_straight_gate", 7.4f, 5.5f, 20, 24, 520, "Lässt deine Leute durch.");
 		{ BauArt& a = B("tempel", "Tempel", Gruppe::Glaube, "building_church", 12, 7.5f, 110, 90, 700, "Gebete bringen doppelt so viel Glauben, Speicher +100, größerer Einfluss."); a.plaetze = 12; }
 		{ BauArt& a = B("schrein", "Schrein", Gruppe::Glaube, "schrein", 6, 2.6f, 25, 25, 180, "Bringt langsam Glauben und erweitert den Einfluss."); a.plaetze = 4; }
-		{ BauArt& a = B("pyramide", "Festung", Gruppe::Militaer, "building_castle", 12, 12.5f, 0, 0, 1500, ""); a.reichweite = 34; a.schaden = 18; }
+		{ BauArt& a = B("insula", "Mietshaus", Gruppe::Wohnen, "insula", 11, 6.4f, 110, 55, 420, "Drei Stockwerke, Platz für 18."); a.wohnen = 18; }
+		B("heilhaus", "Heilhaus", Gruppe::Wohnen, "heilhaus", 8, 4.8f, 40, 30, 240, "Verletzte im ganzen Reich erholen sich von selbst.");
+		{ BauArt& a = B("fischer", "Fischerhütte", Gruppe::Wirtschaft, "fischer", 8, 4.5f, 30, 0, 180, "Bis zu 3 Leute fischen hier, auch im Winter. Muss am Ufer stehen."); a.plaetze = 3; }
+		B("weinberg", "Weinberg", Gruppe::Wirtschaft, "weinberg", 9, 6, 35, 5, 140, "Bringt ganz ohne Arbeiter etwas Nahrung.");
+		B("speicher", "Kornspeicher", Gruppe::Wirtschaft, "speicher", 8, 4.6f, 55, 15, 260, "Erhöht das Lager um 200. Das Volk verbraucht ein Fünftel weniger Nahrung.");
+		B("baeckerei", "Bäckerei", Gruppe::Wirtschaft, "baeckerei", 8, 4.5f, 35, 10, 200, "Jede Ernte ergibt 40 % mehr Nahrung.");
+		{ BauArt& a = B("ausguck", "Ausguck", Gruppe::Militaer, "ausguck", 7, 2.6f, 30, 0, 200, "Günstiger Holzturm mit Bogenschütze."); a.reichweite = 30; a.schaden = 10; }
+		{ BauArt& a = B("balliste", "Ballistenturm", Gruppe::Militaer, "balliste", 8, 4.2f, 45, 55, 440, "Riesige Bolzen mit großer Reichweite. Gut gegen Häuptlinge und die Bestie."); a.reichweite = 54; a.schaden = 95; a.takt = 3.4f; }
+		{ BauArt& a = B("stall", "Reitstall", Gruppe::Militaer, "stall", 10, 7.2f, 75, 30, 340, "Bildet schnelle Reiter aus."); a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 15.f}}; }
+		{ BauArt& a = B("belagerung", "Belagerungswerk", Gruppe::Militaer, "belagerung", 10, 7.4f, 90, 70, 380, "Baut Katapulte, die Festungen aus der Ferne zertrümmern."); a.ausbildung = {{Kaempfer::Katapult, 60, 40, 0, 20.f}}; }
+		B("arena", "Arena", Gruppe::Militaer, "arena", 15, 9.5f, 80, 60, 480, "Alle Truppen treffen 25 % härter und erholen sich von selbst.");
+		B("statue", "Götterstatue", Gruppe::Glaube, "statue", 6, 2.6f, 10, 25, 180, "Jede Statue stärkt Gebete um 8 %, bis zu fünf.");
+		B("garten", "Garten", Gruppe::Glaube, "garten", 7, 4, 15, 10, 120, "Blumen und Schatten: Familien wachsen etwas schneller, du wirst gütiger.");
+		B("theater", "Theater", Gruppe::Glaube, "theater", 13, 8, 70, 45, 360, "Stücke über dich bringen stetig Glauben, auch ohne Betende.");
+		B("orakel", "Orakel", Gruppe::Glaube, "orakel", 8, 4.8f, 60, 70, 260, "Alle Wunder kosten 15 % weniger.");
+		{ BauArt& a = B("obelisk", "Zornobelisk", Gruppe::Glaube, "obelisk", 10, 3, 30, 90, 380, "Schleudert Blitze auf Angreifer in der Nähe."); a.reichweite = 32; a.schaden = 42; a.takt = 2.6f; }
+		B("koloss", "Koloss", Gruppe::Glaube, "koloss", 26, 6.6f, 260, 320, 1400, "Das Weltwunder: 100 mehr Glauben im Speicher und gewaltiger Einfluss.");
+		B("gehege", "Kreaturengehege", Gruppe::Glaube, "gehege", 13, 8.3f, 50, 20, 260, "Deine Kreatur erholt sich doppelt so schnell und wächst schneller.");
+
+		// nicht baubar: entstehen von selbst oder durch Wunder
+		{ BauArt& a = B("felswall", "Felswall", Gruppe::Militaer, "felswall", 7, 3.6f, 0, 0, 700, ""); a.baubar = false; }
+		{ BauArt& a = B("pyramide", "Festung", Gruppe::Militaer, "building_castle", 12, 12.5f, 0, 0, 1500, ""); a.reichweite = 34; a.schaden = 18; a.baubar = false; }
 		return l;
 	}();
 	return liste;
@@ -60,6 +81,21 @@ const std::vector<WunderArt>& Daten::Wunder()
 		W("jahr", "Jahreszeit", 60, 0, 0, ' ', "Lässt die nächste Jahreszeit beginnen.");
 		W("erdbeben", "Erdbeben", 75, 30, -7, ' ', "Erschüttert Gebäude in weitem Umkreis.");
 		W("meteor", "Meteor", 110, 24, -10, ' ', "Ein Stern stürzt vom Himmel.");
+		W("ernte", "Erntesegen", 30, 20, 3, ' ', "Alle Felder im Kreis reifen sofort: 22 Nahrung je Feld.");
+		W("mut", "Götterzorn", 35, 16, -1, ' ', "Deine Truppen im Kreis werden geheilt und treffen 45 Sekunden doppelt so hart.");
+		W("tornado", "Tornado", 42, 9, -4, ' ', "Ein Sturm jagt Feinde und reißt sie in die Luft.");
+		W("plage", "Plage", 28, 15, -5, ' ', "Ein Heuschreckenschwarm zermürbt Krieger und breitet Furcht aus.");
+		W("landregen", "Landregen", 28, 0, 2, ' ', "Regen über der ganzen Insel: Felder wachsen schneller, Brände erlöschen.");
+		W("nebel", "Nebel", 24, 34, -1, ' ', "Angreifer im Kreis verlieren 12 Sekunden lang die Richtung.");
+		W("felswall", "Felswall", 30, 16, 1, ' ', "Reißt quer zur Blickrichtung eine Felsmauer aus dem Boden. Sie hält 75 Sekunden.");
+		W("erzader", "Erzader", 70, 9, 2, ' ', "Lässt eine neue Erzader wachsen, die dir sofort gehört. Höchstens fünf.");
+		W("wahnsinn", "Wahnsinn", 38, 16, -4, ' ', "Krieger im Kreis schlagen 14 Sekunden lang aufeinander ein.");
+		W("sirene", "Sirene", 75, 24, 3, ' ', "Lichtwellen bannen Krieger und bekehren sie nach 12 Sekunden.");
+		W("vulkan", "Vulkan", 90, 17, -9, ' ', "Die Erde reißt auf und speit 25 Sekunden lang Lava und Glut.");
+		W("sternenfall", "Sternenfall", 95, 25, -9, ' ', "Vierzehn Meteore prasseln auf das Zielgebiet.");
+		W("flutwelle", "Flutwelle", 85, 30, -8, ' ', "Eine haushohe Welle rollt in Blickrichtung über das Land.");
+		W("lichtstrahl", "Lichtstrahl", 80, 6, -4, ' ', "Gebündeltes Sonnenlicht, das zehn Sekunden deiner Hand folgt.");
+		W("waechter", "Wächter", 100, 6, 0, ' ', "Ein Riese aus Fels kämpft 110 Sekunden lang für dich.");
 		return l;
 	}();
 	return liste;
@@ -77,6 +113,11 @@ const KampfWert& Daten::Kampf(Kaempfer k)
 		{"Feuerpriester", 80, 15, 18, 2, 3.2f},
 		{"Häuptling", 620, 34, 2.6f, 1.3f, 3.4f},
 		{"Ahnengeist", 110, 22, 2.2f, .9f, 5},
+		{"Langbogner", 80, 20, 30, 1.9f, 3.6f},
+		{"Katapult", 220, 85, 40, 4.5f, 1.9f},
+		{"Wächter", 2200, 80, 4, 1.5f, 3.2f},
+		{"Aztekenschütze", 55, 9, 18, 1.8f, 3.6f},
+		{"Bestie", 1700, 62, 4.5f, 1.6f, 4.2f},
 	};
 	return werte[int(k)];
 }

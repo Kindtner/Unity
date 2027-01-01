@@ -1,4 +1,4 @@
-// Spielt die Simulation ohne Unreal durch. Aufruf: Schwierigkeit, Minuten, "spiel"/"afk", "spur" für den Vergleich mit der C#-Fassung.
+// Spielt die Simulation ohne Unreal durch. Aufruf: Schwierigkeit, Minuten, "spiel"/"afk", "spur"/"kurz", Startwert.
 #include "../Goetterhand/Source/Goetterhand/Kern/Simulation.h"
 #include <algorithm>
 #include <chrono>
@@ -10,10 +10,10 @@ using namespace Goetter;
 static uint32_t Mische(uint32_t h, float f) { uint32_t u; std::memcpy(&u, &f, 4); return (h ^ u) * 16777619u; }
 int main(int n, char** arg)
 {
-	const float schwere = n > 1 ? float(std::atof(arg[1])) : 1; const int minuten = n > 2 ? std::atoi(arg[2]) : 20; const bool spielt = !(n > 3 && !std::strcmp(arg[3], "afk")), spur = n > 4;
-	Welt welt; Simulation s(welt); s.schwere = schwere; const V2 start = welt.start; std::vector<V2> weg;
+	const float schwere = n > 1 ? float(std::atof(arg[1])) : 1; const int minuten = n > 2 ? std::atoi(arg[2]) : 20; const bool spielt = !(n > 3 && !std::strcmp(arg[3], "afk")), spur = n > 4 && !std::strcmp(arg[4], "spur");
+	Welt welt; Simulation s(welt, n > 5 ? uint32_t(std::atoi(arg[5])) : 11); s.schwere = schwere; const V2 start = welt.start; std::vector<V2> weg;
 	for (const Stadt& t : s.staedte) if (!s.wege.Suche(start, t.p, weg)) { std::printf("FEHLER: kein Weg nach %s\n", t.name.c_str()); return 1; }
-	const char* const plan[] = {"lager", "zelt", "farm", "haus", "schrein", "farm", "haus", "turm", "kaserne", "haus", "saegewerk", "mine", "farm", "schiessplatz", "tempel", "haus", "schmiede", "muehle", "lager", "villa", "grossturm", "villa", "farm", "taverne", "katapult", "markt", "brunnen", "villa", "wassermuehle", "burg", "villa", "villa"};
+	const char* const plan[] = {"lager", "zelt", "farm", "haus", "schrein", "farm", "haus", "turm", "kaserne", "haus", "saegewerk", "mine", "farm", "schiessplatz", "tempel", "haus", "weinberg", "speicher", "baeckerei", "schmiede", "muehle", "lager", "villa", "grossturm", "villa", "farm", "taverne", "weinberg", "heilhaus", "katapult", "markt", "brunnen", "villa", "wassermuehle", "fischer", "arena", "burg", "villa", "villa"};
 	size_t pi = 0; double gesamt = 0, laengster = 0; int schritte = 0;
 	auto Ziel = [&]() -> Stadt* { Stadt* b = nullptr; for (Stadt& x : s.staedte) if (!x.bekehrt && (!b || Abstand(x.p, start) < Abstand(b->p, start))) b = &x; return b; };
 	for (int sek = 0; sek < minuten * 60 && !s.gewonnen && !s.verloren; sek++)

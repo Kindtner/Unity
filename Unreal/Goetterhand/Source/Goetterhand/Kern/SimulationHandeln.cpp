@@ -36,6 +36,7 @@ bool Simulation::Laufe(Mensch& m, float nah, float dt, float f)
 	const float v = m.tempo * f * (1 - .35f * schnee) * (m.team == 1 && wetter == Wetter::Schnee ? .75f : 1) * (m.menge > 0 ? .85f : 1); const V2 n = d * (1 / l);
 	V2 q = m.p + n * std::min(l, v * dt);
 	if (!welt.Begehbar(q)) { const V2 s = V2{-n.z, n.x} * float((m.id & 1) * 2 - 1); q = m.p + (n * .3f + s) * (v * dt); if (!welt.Begehbar(q)) q = m.p; }
+	if (m.team == 1 && VorWall(m, q)) { m.laeuft = false; return false; }
 	m.p = q; m.hoehe = welt.H(q); Drehe(m, std::atan2(n.x, n.z), dt); m.laeuft = true; m.stau += dt;
 	if (m.stau > 3)
 	{
@@ -59,7 +60,7 @@ void Simulation::HalteAbstand()
 Mensch* Simulation::NaechsterFeind(const Mensch& m, float r) const
 {
 	Mensch* b = nullptr; float bd = r;
-	for (Mensch* o : leute) { if (o->team == m.team || !o->Lebt() || o->tun == Tun::Gehalten || o->tun == Tun::Flug) continue; const float d = Abstand(o->p, m.p); if (d < bd) { bd = d; b = o; } }
+	for (Mensch* o : leute) { if ((o->team == m.team && (m.wirr <= 0 || o == &m)) || !o->Lebt() || o->tun == Tun::Gehalten || o->tun == Tun::Flug) continue; const float d = Abstand(o->p, m.p); if (d < bd) { bd = d; b = o; } }
 	return b;
 }
 Bau* Simulation::Sammelstelle(V2 p, Vorrat v) const
@@ -74,7 +75,16 @@ void Simulation::SchrittMensch(Mensch& m, float dt)
 	if (m.restzeit > 0) { m.restzeit -= dt; if (m.restzeit <= 0) { Stirb(m, false); return; } }
 	if (m.tun == Tun::Flug) { Fliege(m, dt); return; }
 	if (m.gefroren > 0) { m.gefroren -= dt; m.laeuft = false; return; }
+	if (m.bann > 0) { m.bann -= dt; m.laeuft = false; return; }
+	if (m.mut > 0) m.mut -= dt;
 	m.takt -= dt; m.zeit -= dt;
+	if (m.irrt > 0)
+	{
+		m.irrt -= dt; if (m.AmZiel() || m.tun != Tun::Gehen) { const V2 r{w.Von(-12, 12), w.Von(-12, 12)}; GeheZu(m, m.p + r); }
+		if (m.tun == Tun::Gehen) Laufe(m, 1, dt, .5f);
+		if (m.irrt <= 0) Denke(m, .2f);
+		return;
+	}
 	if (m.Soldat() || (m.ort && m.team == 0)) { if (Kaempfe(m, dt)) return; }
 	else if (m.tun != Tun::Schlafen && m.takt < -1.5f) { m.takt = 0; if (Mensch* f = NaechsterFeind(m, 4)) { m.takt = 1.2f; Treffe(m, *f); } }
 	switch (m.tun)
@@ -86,7 +96,7 @@ void Simulation::SchrittMensch(Mensch& m, float dt)
 	case Tun::Beten:
 		if (Laufe(m, 1, dt))
 		{
-			Drehe(m, Blick(m.p, m.bau ? m.bau->p : Feuerstelle()), dt); glaube = std::min(float(MaxGlaube()), glaube + dt * (Habe("tempel") ? .15f : .075f) * (m.bau ? 1.2f : 1));
+			Drehe(m, Blick(m.p, m.bau ? m.bau->p : Feuerstelle()), dt); glaube = std::min(float(MaxGlaube()), glaube + dt * (Habe("tempel") ? .15f : .075f) * (m.bau ? 1.2f : 1) * (1 + .08f * float(std::min(5, Zahl("statue")))));
 			if (m.zeit <= 0 || m.rolle != Rolle::Gebet) Denke(m, .2f);
 		}
 		break;
@@ -157,7 +167,9 @@ void Simulation::Entscheide(Mensch& m)
 	}
 	case Rolle::Nahrung:
 	{
-		m.bau = m.bau && m.bau->steht && m.bau->Ist("farm") ? m.bau : FreierPlatz("farm", m);
+		m.bau = m.bau && m.bau->steht && (m.bau->Ist("farm") || m.bau->Ist("fischer")) ? m.bau : FreierPlatz("farm", m);
+		if (!m.bau || ErnteFaktor() <= .3f) if (Bau* f = FreierPlatz("fischer", m)) m.bau = f;
+		if (m.bau && m.bau->Ist("fischer")) { if (GeheZu(m, Rand(*m.bau, m), Tun::Arbeiten)) m.zeit = 8; return; }
 		if (m.bau && ErnteFaktor() > .3f) { const float a = w.Von(0, 6.28f); const V2 r = Richtung(a) * w.Von(1, 5); if (GeheZu(m, m.bau->p + r, Tun::Arbeiten)) m.zeit = 7; return; }
 		m.bau = nullptr; const Ort* o = NaechsterOrt(orte, [](const Ort& x) { return x.art == OrtArt::Wildgrund && x.team != 1; }, [&](const Ort& x) { return Abstand(x.p, m.p); });
 		if (o && Abstand(o->p, m.p) < 170) { if (GeheZu(m, o->p + eigen * 4, Tun::Arbeiten)) m.zeit = 8; } else Denke(m, 4);
@@ -196,7 +208,7 @@ void Simulation::Arbeite(Mensch& m, float dt)
 	}
 	if (m.zeit > 0) return;
 	if (m.rolle == Rolle::Erz) { m.traegt = Vorrat::Erz; m.menge = m.bau ? 7 : 4; Trage(m); }
-	else if (m.rolle == Rolle::Nahrung) { m.traegt = Vorrat::Nahrung; m.menge = std::max(1, int(std::nearbyint(m.bau ? 7 * ErnteFaktor() : 5.f))); Trage(m); }
+	else if (m.rolle == Rolle::Nahrung) { m.traegt = Vorrat::Nahrung; m.menge = std::max(1, int(std::nearbyint((!m.bau ? 5.f : m.bau->Ist("fischer") ? 7.f : 7 * ErnteFaktor()) * (Habe("baeckerei") ? 1.4f : 1)))); Trage(m); }
 	else Denke(m, .2f);
 }
 void Simulation::Faelle(Baum& t) { t.lebt = false; t.nachwuchs = w.Von(260, 420); Melde(Was::Baumfall, t.p, {}, std::to_string(t.id)); }
@@ -207,8 +219,8 @@ void Simulation::Trage(Mensch& m)
 }
 
 // ---------- Kampf ----------
-float Simulation::Staerke(const Mensch& m) const { float s = Daten::Kampf(m.art).schaden; if (m.team == 0 && Habe("schmiede")) s *= 1.35f; if (m.team == 1) s *= schwere; return s; }
-static Was Geschoss(const Mensch& m) { return Daten::Kampf(m.art).reichweite > 5 ? m.art == Kaempfer::Priester ? Was::Feuerkugel : Was::Pfeil : Was::Treffer; }
+float Simulation::Staerke(const Mensch& m) const { float s = Daten::Kampf(m.art).schaden; if (m.team == 0 && Habe("schmiede")) s *= 1.35f; if (m.team == 0 && m.Soldat() && Habe("arena")) s *= 1.25f; if (m.mut > 0) s *= 2; if (m.team == 1) s *= schwere; return s; }
+static Was Geschoss(const Mensch& m) { return Daten::Kampf(m.art).reichweite > 5 ? m.art == Kaempfer::Priester ? Was::Feuerkugel : m.art == Kaempfer::Katapult ? Was::Fels : Was::Pfeil : Was::Treffer; }
 bool Simulation::Kaempfe(Mensch& m, float dt)
 {
 	const KampfWert& k = Daten::Kampf(m.art);
@@ -237,11 +249,22 @@ bool Simulation::Kaempfe(Mensch& m, float dt)
 	{
 		m.takt = k.takt * w.Von(.9f, 1.15f);
 		if (m.feind) Treffe(m, *m.feind);
-		else { Melde(Geschoss(m), m.p, {}, {}, zp, m.hoehe + 1.5f); SchadeBau(*m.ziel, Staerke(m) * .8f); if (m.art == Kaempfer::Priester && w.Wert() < .2f) m.ziel->feuer = std::max(m.ziel->feuer, 10.f); }
+		else { Melde(Geschoss(m), m.p, {}, {}, zp, m.hoehe + 1.5f); SchadeBau(*m.ziel, Staerke(m) * (m.art == Kaempfer::Katapult ? 1.8f : .8f)); if (m.art == Kaempfer::Priester && w.Wert() < .2f) m.ziel->feuer = std::max(m.ziel->feuer, 10.f); }
 	}
 	return true;
 }
-void Simulation::Treffe(Mensch& a, Mensch& z) { Melde(Geschoss(a), a.p, {}, {}, z.p, a.hoehe + 1.5f); Verletze(z, Staerke(a) * w.Von(.8f, 1.2f)); if (z.Lebt() && z.Soldat() && !z.feind) z.feind = &a; }
+/** Azteken müssen Mauern einreißen, statt hindurchzugehen. */
+bool Simulation::VorWall(Mensch& m, V2 q)
+{
+	for (Bau* b : bauten) if (b->team == 0 && b->steht && b->Fertig() && b->Wall() && Abstand(q, b->p) < 3.6f && Abstand(m.p, b->p) > Abstand(q, b->p)) { if (m.Soldat()) { m.feind = nullptr; m.ziel = b; } return true; }
+	return false;
+}
+void Simulation::Treffe(Mensch& a, Mensch& z)
+{
+	Melde(Geschoss(a), a.p, {}, {}, z.p, a.hoehe + 1.5f);
+	if (a.art == Kaempfer::Katapult || a.art == Kaempfer::Bestie || a.art == Kaempfer::Waechter) for (Mensch* o : leute) if (o != &z && o->team == z.team && o->Lebt() && Abstand(o->p, z.p) < 3.5f) Verletze(*o, Staerke(a) * .5f);
+	Verletze(z, Staerke(a) * w.Von(.8f, 1.2f)); if (z.Lebt() && z.Soldat() && !z.feind) z.feind = &a;
+}
 bool Simulation::Geschuetzt(V2 p, int team) const { if (team == 0) for (const Schild& s : schilde) if (Abstand(s.p, p) < s.r) return true; return false; }
 void Simulation::Verletze(Mensch& m, float s) { if (!m.Lebt() || Geschuetzt(m.p, m.team)) return; m.leben -= s; if (m.leben <= 0) Stirb(m, true); }
 void Simulation::Stirb(Mensch& m, bool kampf)
@@ -265,6 +288,7 @@ void Simulation::Schaden(V2 p, float r, float s, float bauFaktor)
 void Simulation::SchrittBau(Bau& b, float dt)
 {
 	if (!b.steht) return;
+	if (b.restzeit > 0) { b.restzeit -= dt; if (b.restzeit <= 0) { b.steht = false; Melde(Was::Zerstoert, b.p, {}, b.art->id, {}, welt.H(b.p)); return; } }
 	if (b.feuer > 0) { b.feuer -= dt * (1 + 4 * regen); SchadeBau(b, dt * 7); if (Habe("brunnen") && b.team == 0) b.feuer -= dt; }
 	if (!b.Fertig()) return;
 	b.takt -= dt;
@@ -273,7 +297,7 @@ void Simulation::SchrittBau(Bau& b, float dt)
 		b.takt = .3f; Mensch* z = nullptr; float bd = b.art->reichweite; for (Mensch* m : leute) if (m->team != b.team && m->Lebt() && m->tun != Tun::Flug) { const float d = Abstand(m->p, b.p); if (d < bd) { bd = d; z = m; } }
 		if (z)
 		{
-			const bool kat = b.Ist("katapult"); b.takt = kat ? 4 : 1.5f; Melde(kat ? Was::Fels : Was::Pfeil, b.p, {}, {}, z->p, welt.H(b.p) + b.art->groesse * 1.1f); const float s = b.art->schaden * (b.team == 1 ? schwere * .7f : 1);
+			const bool kat = b.Ist("katapult"); b.takt = b.art->takt; Melde(kat ? Was::Fels : b.Ist("obelisk") ? Was::Blitz : Was::Pfeil, b.Ist("obelisk") ? z->p : b.p, {}, b.art->id, b.Ist("obelisk") ? b.p : z->p, welt.H(b.p) + b.art->groesse * 1.1f); const float s = b.art->schaden * (b.team == 1 ? schwere * .7f : 1);
 			if (kat) { for (Mensch* m : leute) if (m->team != b.team && m->Lebt() && Abstand(m->p, z->p) < 5) Verletze(*m, s); } else Verletze(*z, s);
 		}
 	}
@@ -316,7 +340,7 @@ std::string Simulation::BaueAussenposten(Ort& o)
 }
 
 // ---------- Gegner ----------
-Bau* Simulation::ZielFuer(const Mensch& m) const { return Naechstes(bauten, [](const Bau& b) { return b.team == 0 && b.steht && !b.stadt && !b.Ist("mauer") && !b.Ist("tor"); }, [&](const Bau& b) { return Abstand(b.p, m.p); }); }
+Bau* Simulation::ZielFuer(const Mensch& m) const { return Naechstes(bauten, [](const Bau& b) { return b.team == 0 && b.steht && !b.stadt && !b.Wall(); }, [&](const Bau& b) { return Abstand(b.p, m.p); }); }
 Stadt* Simulation::NaechsteStadt(V2 p) { Stadt* best = nullptr; float bd = 0; for (Stadt& s : staedte) if (!s.bekehrt) { const float d = Abstand(s.p, p); if (!best || d < bd) { best = &s; bd = d; } } return best; }
 void Simulation::SchrittFeinde(float dt)
 {
@@ -326,7 +350,9 @@ void Simulation::SchrittFeinde(float dt)
 		welle++; ueberfallIn = w.Von(190, 250) / schwere; const int n = int((2 + float(welle) * 1.5f) * schwere);
 		Stadt* s = nullptr; float bd = 0; for (Stadt& x : staedte) if (!x.bekehrt) { const float d = Abstand(x.p, Feuerstelle()) + w.Von(0, 260); if (!s || d < bd) { s = &x; bd = d; } }
 		if (!s) return;
-		Sende(*s, std::min(n, 30), nullptr); Melde(Was::Alarm, s->p, "Überfall aus " + s->name + "!");
+		Sende(*s, std::min(n, 30), nullptr); const bool bestie = welle >= 6 && welle % 3 == 0;
+		if (bestie) { Mensch& m = NeuerMensch(1, Nahe(s->p + V2{16, 0}), Rolle::Soldat, Kaempfer::Bestie, s); m.leben = m.maxLeben = 1100 + float(welle) * 100; m.ueberfall = true; }
+		Melde(Was::Alarm, s->p, bestie ? "Die Bestie kommt aus " + s->name + "!" : "Überfall aus " + s->name + "!");
 	}
 	if (truppIn <= 0)
 	{
@@ -376,7 +402,7 @@ void Simulation::Zuweisen(Mensch& m)
 	Ort* o = nullptr; for (Ort& x : orte) if (Abstand(x.p, m.p) < 10) { o = &x; break; }
 	if (b)
 	{
-		if (!b->Fertig()) r = Rolle::Bau; else if (b->Ist("farm")) r = Rolle::Nahrung; else if (b->Ist("mine")) r = Rolle::Erz; else if (b->art->gruppe == Gruppe::Glaube) r = Rolle::Gebet; else if (b->Ist("saegewerk")) r = Rolle::Holz;
+		if (!b->Fertig()) r = Rolle::Bau; else if (b->Ist("farm") || b->Ist("fischer")) r = Rolle::Nahrung; else if (b->Ist("mine")) r = Rolle::Erz; else if (b->art->gruppe == Gruppe::Glaube) r = Rolle::Gebet; else if (b->Ist("saegewerk")) r = Rolle::Holz;
 	}
 	else if (o)
 	{
@@ -398,10 +424,10 @@ void Simulation::Aufschlag(bool baum, V2 p, float wucht)
 // ---------- Kreatur ----------
 void Simulation::SchrittKreatur(float dt)
 {
-	Kreatur& k = kreatur; k.zeit -= dt; k.takt -= dt; k.hunger = std::min(1.f, k.hunger + dt * .0022f); k.groesse = std::min(3.2f, k.groesse + dt * .00055f * (k.hunger < .7f ? 1.f : 0.f)); k.leben = std::min(900 * k.groesse, k.leben + dt * 4);
+	const bool gehege = Habe("gehege"); Kreatur& k = kreatur; k.zeit -= dt; k.takt -= dt; k.hunger = std::min(1.f, k.hunger + dt * .0022f); k.groesse = std::min(3.2f, k.groesse + dt * .00055f * (gehege ? 1.5f : 1) * (k.hunger < .7f ? 1.f : 0.f)); k.leben = std::min(900 * k.groesse, k.leben + dt * (gehege ? 8.f : 4.f)); k.mut = std::max(0.f, k.mut - dt);
 	Mensch* f = nullptr; float bd = 46; for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && m->tun != Tun::Gehalten && (m->ueberfall || Abstand(m->p, k.p) < 12)) { const float d = Abstand(m->p, k.p); if (d < bd) { bd = d; f = m; } }
 	k.kaempft = false;
-	if (f) { k.ziel = f->p; k.tut = "kämpft"; if (bd < 2.6f + k.groesse) { k.kaempft = true; if (k.takt <= 0) { k.takt = 1.3f; Melde(Was::Treffer, k.p, {}, {}, f->p, f->hoehe); Verletze(*f, 24 * k.groesse); } } }
+	if (f) { k.ziel = f->p; k.tut = "kämpft"; if (bd < 2.6f + k.groesse) { k.kaempft = true; if (k.takt <= 0) { k.takt = 1.3f; Melde(Was::Treffer, k.p, {}, {}, f->p, f->hoehe); Verletze(*f, 24 * k.groesse * (k.mut > 0 ? 2.f : 1.f)); } } }
 	else if (k.zeit <= 0)
 	{
 		k.zeit = w.Von(6, 14); const float q = w.Wert();
@@ -416,12 +442,14 @@ void Simulation::SchrittKreatur(float dt)
 void Simulation::Streichle() { kreatur.laune = std::min(1.f, kreatur.laune + .15f); kreatur.tut = "freut sich"; gesinnung = std::min(100.f, gesinnung + .5f); }
 
 // ---------- Wunder ----------
-std::string Simulation::Wirke(const std::string& id, V2 p)
+int Simulation::WunderKosten(const WunderArt& a) const { return Habe("orakel") ? int(float(a.kosten) * .85f + .5f) : a.kosten; }
+std::string Simulation::Wirke(const std::string& id, V2 p, V2 richtung)
 {
-	const WunderArt& a = Daten::FindeWunder(id); if (glaube < float(a.kosten)) return "Nicht genug Glaube";
+	const WunderArt& a = Daten::FindeWunder(id); const int kosten = WunderKosten(a); if (id == "erzader" && (adern >= 5 || !welt.Begehbar(p))) return adern >= 5 ? "Mehr als fünf Adern gibt der Boden nicht her" : "Hier wächst keine Erzader";
+	if (glaube < float(kosten)) return "Nicht genug Glaube";
 	if (a.radius > 0 && id != "ahnen" && a.gesinnung > 0 && !ImEinfluss(p) && std::none_of(staedte.begin(), staedte.end(), [&](const Stadt& s) { return Abstand(s.p, p) < s.Radius() + 45; })) return "Zu weit weg: nur in deinem Einfluss oder bei einer Stadt";
-	glaube -= float(a.kosten); gesinnung = Klemm(gesinnung + a.gesinnung, -100, 100); gewirkt++; Beeindrucke(p, 1.4f + float(a.kosten) * .075f); Melde(Was::Wunder, p, {}, id, {}, welt.H(p));
-	Wirkung wi; wi.id = id; wi.p = p;
+	glaube -= float(kosten); gesinnung = Klemm(gesinnung + a.gesinnung, -100, 100); gewirkt++; Beeindrucke(p, 1.4f + float(a.kosten) * .075f); Melde(Was::Wunder, p, {}, id, {}, welt.H(p));
+	Wirkung wi; wi.id = id; wi.p = p; wi.richtung = richtung.Norm(); wi.nummer = gewirkt; handPunkt = p;
 	if (id == "regen") { wi.rest = 14; naesse = std::min(1.f, naesse + .3f); }
 	else if (id == "heilung") { for (Mensch* m : leute) if (m->team == 0 && m->Lebt() && Abstand(m->p, p) < a.radius) m->leben = m->maxLeben; if (Abstand(kreatur.p, p) < a.radius) kreatur.leben = 900 * kreatur.groesse; }
 	else if (id == "hain") { for (Baum& t : welt.baeume) if (!t.lebt && t.nachwuchs < 1e6f && Abstand(t.p, p) < a.radius * 1.6f) { t.lebt = true; t.holz = 14; } vorrat[0] = std::min(float(Lagerplatz()), vorrat[0] + 25); }
@@ -438,9 +466,30 @@ std::string Simulation::Wirke(const std::string& id, V2 p)
 	else if (id == "jahr") { jahr = std::fmod((std::floor(jahr * 4) + 1.002f) / 4, 1.f); wetterRest = 5; Melde(Was::Meldung, p, Daten::JahreszeitName[int(Zeit4())]); }
 	else if (id == "erdbeben") wi.rest = 5;
 	else if (id == "meteor") wi.rest = 2.6f;
+	else if (id == "ernte") { for (const Bau* b : bauten) if (b->team == 0 && b->Ist("farm") && b->Fertig() && Abstand(b->p, p) < a.radius + b->art->radius) vorrat[2] = std::min(float(Lagerplatz()), vorrat[2] + 22); }
+	else if (id == "mut") { for (Mensch* m : leute) if (m->team == 0 && m->Soldat() && m->Lebt() && Abstand(m->p, p) < a.radius) { m->leben = m->maxLeben; m->mut = 45; } if (Abstand(kreatur.p, p) < a.radius) kreatur.mut = 45; }
+	else if (id == "landregen") { SetzeWetter(Wetter::Regen, 100); naesse = std::min(1.f, naesse + .4f); }
+	else if (id == "nebel") { SetzeWetter(Wetter::Nebel, 60); for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && Abstand(m->p, p) < a.radius) { m->irrt = 12; m->feind = nullptr; } }
+	else if (id == "wahnsinn") { for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && Abstand(m->p, p) < a.radius) { m->wirr = 14; m->feind = nullptr; m->ziel = nullptr; } }
+	else if (id == "felswall")
+	{
+		const V2 quer{wi.richtung.z, -wi.richtung.x};
+		for (int i = -2; i <= 2; i++) { const V2 q = p + quer * (float(i) * 5.5f); if (welt.Begehbar(q)) { Bau& b = NeuerBau("felswall", q, std::atan2(wi.richtung.x, wi.richtung.z) * 57.29578f, 0, true); b.restzeit = 75; } }
+	}
+	else if (id == "erzader") { adern++; Ort& o = orte.emplace_back(); o.id = int(orte.size()) - 1; o.art = OrtArt::Erzader; o.p = p; o.team = 0; o.anspruch = 1; Melde(Was::Erobert, p, "Eine neue Erzader gehört jetzt dir"); }
+	else if (id == "waechter") { Mensch& m = NeuerMensch(0, Nahe(p), Rolle::Soldat, Kaempfer::Waechter, nullptr); m.restzeit = 110; m.posten = p; }
+	else if (id == "sirene") { wi.rest = 12; for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && !m->Schwer() && Abstand(m->p, p) < a.radius) m->bann = 12.5f; }
+	else if (id == "vulkan") wi.rest = 25;
+	else if (id == "tornado") wi.rest = 13;
+	else if (id == "plage") wi.rest = 14;
+	else if (id == "sternenfall") wi.rest = 7.5f;
+	else if (id == "flutwelle") { wi.rest = 9; wi.p = p - wi.richtung * 12; }
+	else if (id == "lichtstrahl") wi.rest = 10;
 	if (wi.rest > 0) wirkungen.push_back(wi);
 	return {};
 }
+void Simulation::Schleudere(Mensch& m, V2 weg, float hoch) { m.hatWeg = false; m.feind = nullptr; m.laeuft = false; Lasse(m, m.p, m.hoehe + .2f, weg.x, hoch, weg.z); }
+Mensch* Simulation::NaechsterAzteke(V2 p, float r) const { Mensch* b = nullptr; for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && m->tun != Tun::Flug) { const float d = Abstand(m->p, p); if (d < r) { r = d; b = m; } } return b; }
 void Simulation::SchrittWunder(float dt)
 {
 	for (Schild& s : schilde) s.rest -= dt;
@@ -448,6 +497,45 @@ void Simulation::SchrittWunder(float dt)
 	for (Wirkung& x : wirkungen)
 	{
 		x.rest -= dt; x.t += dt; const WunderArt& a = Daten::FindeWunder(x.id);
+		if (x.id == "tornado")
+		{
+			if (const Mensch* z = NaechsterAzteke(x.p, 120)) { const V2 d = z->p - x.p; if (d.Laenge() > 1) x.p += d.Norm() * (8 * dt); }
+			for (Mensch* m : leute) if (m->Lebt() && m->team == 1 && m->tun != Tun::Flug && m->tun != Tun::Gehalten && Abstand(m->p, x.p) < a.radius * .6f) { if (m->Schwer()) Verletze(*m, 45 * dt); else { const V2 r{w.Von(-7, 7), w.Von(-7, 7)}; Verletze(*m, 12); if (m->Lebt()) Schleudere(*m, r, 15); } }
+			for (Bau* b : bauten) if (b->team == 1 && Abstand(b->p, x.p) < a.radius * .5f + b->art->radius) SchadeBau(*b, 30 * dt);
+			continue;
+		}
+		if (x.id == "plage")
+		{
+			if (const Mensch* z = NaechsterAzteke(x.p, 90)) { const V2 d = z->p - x.p; if (d.Laenge() > 2) x.p += d.Norm() * (5 * dt); }
+			for (Mensch* m : leute) if (m->team == 1 && m->Lebt() && Abstand(m->p, x.p) < a.radius) Verletze(*m, 10 * dt);
+			continue;
+		}
+		if (x.id == "vulkan") { Schaden(x.p, a.radius, 22 * dt, 2.5f); if (int(x.t) != int(x.t - dt)) for (Bau* b : bauten) if (Abstand(b->p, x.p) < a.radius) b->feuer = std::max(b->feuer, 4.f); continue; }
+		if (x.id == "sternenfall")
+		{
+			while (x.zahl < 14 && x.t > float(x.zahl) * .5f) { x.zahl++; const float q = w.Von(0, 6.28f), r = std::sqrt(w.Wert()) * a.radius; const V2 z = x.p + Richtung(q) * r; Melde(Was::Fels, z, "einschlag", "feuer", z, welt.H(z)); Schaden(z, 7, 95, 1.6f); }
+			continue;
+		}
+		if (x.id == "flutwelle")
+		{
+			x.p += x.richtung * (7.5f * dt); const V2 quer{x.richtung.z, -x.richtung.x};
+			auto Trifft = [&](V2 q, float rand) { const V2 d = q - x.p; return std::fabs(d.x * x.richtung.x + d.z * x.richtung.z) < 3 + rand && std::fabs(d.x * quer.x + d.z * quer.z) < a.radius * .5f + rand; };
+			for (Mensch* m : leute) if (m->Lebt() && m->wellenId != x.nummer && m->tun != Tun::Flug && m->tun != Tun::Gehalten && Trifft(m->p, 0)) { m->wellenId = x.nummer; Verletze(*m, m->team == 0 ? 15.f : 60.f); if (m->Lebt() && !m->Schwer()) Schleudere(*m, x.richtung * 8, 5); }
+			for (Bau* b : bauten) { b->feuer = Trifft(b->p, b->art->radius) ? 0 : b->feuer; if (Trifft(b->p, b->art->radius * .5f)) SchadeBau(*b, (b->team == 0 ? 25.f : 130.f) * dt); }
+			continue;
+		}
+		if (x.id == "lichtstrahl")
+		{
+			const V2 d = handPunkt - x.p; const float l = d.Laenge(); x.p += d.Norm() * std::min(l, 22 * dt); Schaden(x.p, a.radius, 130 * dt, 1.6f);
+			for (Bau* b : bauten) if (b->team == 1 && Abstand(b->p, x.p) < a.radius) b->feuer = std::max(b->feuer, 5.f);
+			continue;
+		}
+		if (x.id == "sirene")
+		{
+			if (x.rest > 0) continue;
+			for (Mensch* m : leute) if (m->bann > 0 && m->team == 1 && m->Lebt() && Abstand(m->p, x.p) < a.radius) { m->bann = 0; m->team = 0; m->ueberfall = false; m->stadt = nullptr; m->ort = nullptr; m->feind = nullptr; m->ziel = nullptr; m->posten = m->p; Denke(*m, .5f); }
+			Beeindrucke(x.p, 12); continue;
+		}
 		if (x.id == "regen") { for (Bau* b : bauten) if (Abstand(b->p, x.p) < a.radius) { b->feuer = 0; if (b->team == 0 && b->Ist("farm") && b->Fertig()) vorrat[2] += dt * 1.6f; } }
 		else if (x.id == "erdbeben") Schaden(x.p, a.radius, 16 * dt, 7);
 		else if (x.rest <= 0 && !x.los)
