@@ -1,0 +1,6 @@
+* text=auto
+*.fbx binary
+*.obj -text
+*.png binary
+*.jpg binary
+*.ttf binary

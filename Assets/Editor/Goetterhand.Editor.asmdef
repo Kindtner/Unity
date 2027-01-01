@@ -1,0 +1,7 @@
+{
+  "name": "Goetterhand.Editor",
+  "rootNamespace": "Goetterhand",
+  "references": ["Goetterhand.Core", "Goetterhand.Game", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

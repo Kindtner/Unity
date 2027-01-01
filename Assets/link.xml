@@ -1,0 +1,15 @@
+<linker>
+  <!-- Diese Klassen werden nur über GameObject.CreatePrimitive gebraucht -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
+    <type fullname="UnityEngine.Rendering.Universal.Bloom" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.Tonemapping" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.ColorAdjustments" preserve="all"/>
+    <type fullname="UnityEngine.Rendering.Universal.Vignette" preserve="all"/>
+  </assembly>
+</linker>

@@ -1,0 +1,7 @@
+{
+  "name": "Goetterhand.Core",
+  "rootNamespace": "Goetterhand",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}
