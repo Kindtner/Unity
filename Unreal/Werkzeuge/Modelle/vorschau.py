@@ -1,0 +1,22 @@
+import bpy, math, os
+from teile import STOFFE
+T = os.environ.get('TEX', ''); BELAG = {'putz': ('white_plaster_02', 2.5), 'ocker': ('rough_plaster_broken', 3), 'bruchstein': ('rustic_stone_wall_02', 2.2), 'quader': ('seaworn_sandstone_brick', 2.4), 'marmor': ('plastered_wall', 2), 'terrakotta': ('red_plaster_weathered', 1.5), 'holz': ('weathered_brown_planks', 1.6), 'rinde': ('bark_brown_02', 1), 'stroh': ('reed_roof_04', 2), 'stoff': ('rough_linen', .6), 'erde': ('brown_mud_leaves_01', 3), 'pflaster': ('stone_pathway', 2.4), 'fels': ('rock_face_03', 3), 'leder': ('brown_leather', 1)}
+FARBE = {'bronze': (.33, .20, .09), 'gold': (.9, .62, .2), 'laub': (.10, .2, .04), 'korn': (.62, .45, .17), 'glut': (1, .3, .05), 'wasser': (.03, .09, .1), 'fahne': (.05, .13, .42), 'dunkel': (.02, .016, .012)}
+def zeige(datei, namen):
+    for m in bpy.data.materials:
+        m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(x for x in N if x.type == 'BSDF_PRINCIPLED'); k = m.name
+        if k in BELAG and os.path.exists(f'{T}/{BELAG[k][0]}.jpg'):
+            t = N.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{T}/{BELAG[k][0]}.jpg', check_existing=True); u = N.new('ShaderNodeTexCoord'); s = N.new('ShaderNodeMapping'); s.inputs['Scale'].default_value = (1 / BELAG[k][1],) * 3
+            if k == 'holz': s.inputs['Rotation'].default_value = (0, 0, math.pi / 2)
+            L.new(u.outputs['UV'], s.inputs[0]); L.new(s.outputs[0], t.inputs[0]); v = N.new('ShaderNodeVertexColor'); v.layer_name = 'Col'; r = N.new('ShaderNodeSeparateColor'); L.new(v.outputs[0], r.inputs[0]); mr = N.new('ShaderNodeMapRange'); L.new(r.outputs[0], mr.inputs[0]); mr.inputs[3].default_value = .6; mr.inputs[4].default_value = 1.25; x = N.new('ShaderNodeVectorMath'); x.operation = 'MULTIPLY'; L.new(t.outputs[0], x.inputs[0]); L.new(mr.outputs[0], x.inputs[1]); L.new(x.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .85; bu = N.new('ShaderNodeBump'); bu.inputs['Distance'].default_value = .03; L.new(t.outputs[0], bu.inputs['Height']); L.new(bu.outputs[0], b.inputs['Normal'])
+        else:
+            b.inputs['Base Color'].default_value = (*FARBE.get(k, (1, 0, 1)), 1); b.inputs['Roughness'].default_value = .35 if k in ('bronze', 'gold', 'wasser') else .8; b.inputs['Metallic'].default_value = 1 if k in ('bronze', 'gold') else 0
+            if k == 'glut': b.inputs['Emission Color'].default_value = (1, .3, .05, 1); b.inputs['Emission Strength'].default_value = 6
+    # mehrere Modelle nebeneinander
+    obs = {n: [o for o in bpy.data.objects if o.name == n or o.name.startswith(n + '__')] for n in namen}; x = 0; spalten = math.ceil(len(namen) ** .5); maxg = max(max(o.dimensions.x, o.dimensions.y) for o in bpy.data.objects) * 1.12; import mathutils
+    for i, n in enumerate(namen):
+        for o in obs[n]: o.location += mathutils.Vector((-(i % spalten) * maxg, -(i // spalten) * maxg, 0))
+    bpy.ops.mesh.primitive_plane_add(size=900); bo = bpy.context.object; mm = bpy.data.materials.new('b'); mm.use_nodes = True; next(q for q in mm.node_tree.nodes if q.type == 'BSDF_PRINCIPLED').inputs['Base Color'].default_value = (.16, .17, .07, 1); bo.data.materials.append(mm)
+    zeilen = math.ceil(len(namen) / spalten); mitte = mathutils.Vector((-(spalten - 1) * maxg / 2, -(zeilen - 1) * maxg / 2, maxg * .18)); w = max(spalten, zeilen) * maxg; c = bpy.data.cameras.new('c'); c.lens = 50; co = bpy.data.objects.new('c', c); bpy.context.scene.collection.objects.link(co); d = mathutils.Vector((.55, 1, .75)).normalized(); co.location = mitte + d * w * 1.45; co.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); S = bpy.context.scene; S.camera = co
+    l = bpy.data.lights.new('s', 'SUN'); l.energy = 4; l.angle = .01; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (math.radians(48), 0, math.radians(215)); S.collection.objects.link(lo); W = bpy.data.worlds.new('w'); W.use_nodes = True; W.node_tree.nodes['Background'].inputs[0].default_value = (.5, .65, .9, 1); W.node_tree.nodes['Background'].inputs[1].default_value = .7; S.world = W
+    S.render.engine = 'CYCLES'; S.cycles.samples = int(os.environ.get('SPP', 24)); S.cycles.use_denoising = True; S.cycles.device = 'CPU'; S.render.resolution_x, S.render.resolution_y = int(os.environ.get('BX', 1200)), int(os.environ.get('BY', 900)); S.view_settings.view_transform = 'AgX'; S.render.filepath = datei; bpy.ops.render.render(write_still=True)
