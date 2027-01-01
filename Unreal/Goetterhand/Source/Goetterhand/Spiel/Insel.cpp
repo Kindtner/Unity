@@ -44,7 +44,7 @@ void AInsel::BeginPlay()
 		C->SetupAttachment(RootComponent); C->RegisterComponent(); C->SetWorldLocation(Ort(-Goetter::Welt::Halb + (K % UWerkzeug::Kacheln) * Breite, -Goetter::Welt::Halb + (K / UWerkzeug::Kacheln) * Breite, 0));
 	}
 	Meer->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Meer->SetWorldScale3D(FVector(16000, 16000, 1));
-	if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Welt/M_Meer.M_Meer"))) Meer->SetMaterial(0, W);
+	if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Stoffe/M_Meer.M_Meer"))) Meer->SetMaterial(0, W);
 	if (UMaterialInterface* W = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) { WolkenMat = UMaterialInstanceDynamic::Create(W, this); Wolken->SetMaterial(WolkenMat); }
 	Himmel();
 }

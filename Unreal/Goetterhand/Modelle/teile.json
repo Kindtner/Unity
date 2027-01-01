@@ -1,0 +1,37 @@
+{
+ "balliste__drehkranz": [
+  0,
+  0,
+  4.45
+ ],
+ "belagerer__arm": [
+  0,
+  -0.1,
+  0.8
+ ],
+ "farm__korn": [
+  0,
+  0,
+  0.05
+ ],
+ "katapult__arm": [
+  0,
+  -0.2,
+  5.35
+ ],
+ "katapult__drehkranz": [
+  0,
+  0,
+  4.85
+ ],
+ "muehle__fluegel": [
+  0,
+  3.0,
+  6.9
+ ],
+ "wassermuehle__rad": [
+  3.1,
+  -0.3,
+  1.65
+ ]
+}
