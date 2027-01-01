@@ -17,3 +17,9 @@
 *.booproj
 *.unityproj
 .DS_Store
+
+# Unreal
+Unreal/Goetterhand/Binaries/
+Unreal/Goetterhand/Intermediate/
+Unreal/Goetterhand/Saved/
+Unreal/Goetterhand/DerivedDataCache/
