@@ -59,6 +59,8 @@ void AInsel::BeginPlay()
 	// Zum Prüfen: -Vor=sekunden spult vor, -Tag= hält die Sonne an, -Jahr= und -Wetter= setzen Jahreszeit und Wetter
 	float Zahl; if (FParse::Value(FCommandLine::Get(), TEXT("Vor="), Zahl)) for (float T = 0; T < Zahl; T += .05f) Simulation->Schritt(.05f);
 	{ int32 St = -1, Ge = -1; FParse::Value(FCommandLine::Get(), TEXT("Stamm="), St); FParse::Value(FCommandLine::Get(), TEXT("Gefaehrte="), Ge); if (St >= 0 || Ge >= 0) { Simulation->WaehleStamm(FMath::Max(0, St), Ge >= 0 ? Ge : Goetter::Daten::Stamm(FMath::Max(0, St)).tier); Simulation->Startgaben(); } if (FParse::Param(FCommandLine::Get(), TEXT("Wissen"))) Simulation->wissen = (1u << Goetter::Daten::Forschung().size()) - 1; }
+	// Mit -Parade stehen alle 15 Klassen des Volks nebeneinander am Lagerfeuer
+	if (FParse::Param(FCommandLine::Get(), TEXT("Parade"))) for (int32 K = 1; K < 16; K++) { using namespace Goetter; const V2 A = Simulation->welt.start, P{A.x - 16 + 4.f * ((K - 1) % 8), A.z + 14 + 5.f * ((K - 1) / 8)}; Mensch& N = Simulation->Neuling(0, P, Rolle::Soldat, K & SchuleReiten ? Kaempfer::Reiter : K & SchuleNah ? Kaempfer::Hoplit : K & SchuleFern ? Kaempfer::Bogen : Kaempfer::Heiler); N.schulen = K; N.leben = N.maxLeben = Goetter::Simulation::Wert(N).leben; N.posten = P; }
 	if (FParse::Value(FCommandLine::Get(), TEXT("Tag="), Zahl)) { Simulation->tag = Zahl; Simulation->sonneHaelt = true; }
 	if (FParse::Value(FCommandLine::Get(), TEXT("Jahr="), Zahl)) Simulation->jahr = Zahl;
 	if (FParse::Value(FCommandLine::Get(), TEXT("Wetter="), Zahl)) { Simulation->SetzeWetter(Goetter::Wetter(int32(Zahl)), 9999); for (int32 I = 0; I < 800; I++) { const float T = Simulation->tag; Simulation->Schritt(.05f); Simulation->tag = T; } }
