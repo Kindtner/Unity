@@ -25,22 +25,22 @@ const std::vector<BauArt>& Daten::Bauten()
 		{ BauArt& a = B("turm", "Wachturm", Gruppe::Militaer, "building_tower_A", 8, 4, 45, 35, 380, "Schießt Pfeile auf Feinde."); a.reichweite = 36; a.schaden = 15; }
 		{ BauArt& a = B("grossturm", "Wehrturm", Gruppe::Militaer, "building_tower_B", 9, 4.6f, 70, 70, 560, "Große Reichweite, doppelter Schaden."); a.reichweite = 44; a.schaden = 30; }
 		{ BauArt& a = B("katapult", "Katapultturm", Gruppe::Militaer, "building_tower_catapult", 9, 4.6f, 90, 90, 560, "Schleudert Felsen auf Gruppen."); a.reichweite = 60; a.schaden = 48; a.takt = 4; }
-		{ BauArt& a = B("kaserne", "Kaserne", Gruppe::Militaer, "building_barracks", 9.5f, 8, 80, 50, 520, "Bildet Hopliten aus."); a.ausbildung = {{Kaempfer::Hoplit, 10, 20, 15, 14.f}}; }
-		{ BauArt& a = B("schiessplatz", "Schießplatz", Gruppe::Militaer, "building_archeryrange", 9, 8, 75, 25, 380, "Bildet Bogenschützen aus."); a.ausbildung = {{Kaempfer::Bogen, 25, 5, 15, 13.f}}; }
-		{ BauArt& a = B("burg", "Zitadelle", Gruppe::Militaer, "building_castle", 12, 12.5f, 220, 260, 1900, "Festung: schießt, bildet Reiter und Hopliten aus, Platz für 10."); a.reichweite = 46; a.schaden = 36; a.wohnen = 10; a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 18.f}, {Kaempfer::Hoplit, 10, 20, 15, 9.f}}; }
+		{ BauArt& a = B("kaserne", "Kaserne", Gruppe::Militaer, "building_barracks", 9.5f, 8, 80, 50, 520, "Schule des Nahkampfs. Dorfbewohner werden hier Soldaten, Soldaten lernen dazu."); a.ausbildung = {{Kaempfer::Hoplit, 10, 20, 15, 14.f}}; }
+		{ BauArt& a = B("schiessplatz", "Schießplatz", Gruppe::Militaer, "building_archeryrange", 9, 8, 75, 25, 380, "Schule des Bogens. Wer schon in der Kaserne war, wird hier zum Ritter."); a.ausbildung = {{Kaempfer::Bogen, 25, 5, 15, 13.f}}; }
+		{ BauArt& a = B("burg", "Zitadelle", Gruppe::Militaer, "building_castle", 12, 12.5f, 220, 260, 1900, "Festung: schießt, lehrt den Nahkampf fast doppelt so schnell wie die Kaserne, Platz für 10."); a.reichweite = 46; a.schaden = 36; a.wohnen = 10; a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 18.f}, {Kaempfer::Hoplit, 10, 20, 15, 9.f}}; }
 		B("mauer", "Mauer", Gruppe::Militaer, "wall_straight", 7.4f, 5.5f, 8, 18, 500, "Hält Angreifer auf. Mit R drehen.");
 		B("tor", "Tor", Gruppe::Militaer, "wall_straight_gate", 7.4f, 5.5f, 20, 24, 520, "Lässt deine Leute durch.");
-		{ BauArt& a = B("tempel", "Tempel", Gruppe::Glaube, "building_church", 12, 7.5f, 110, 90, 700, "Gebete bringen doppelt so viel Glauben, Speicher +100, größerer Einfluss."); a.plaetze = 12; }
+		{ BauArt& a = B("tempel", "Tempel", Gruppe::Glaube, "building_church", 12, 7.5f, 110, 90, 700, "Gebete bringen doppelt so viel Glauben, Speicher +100, größerer Einfluss. Die Weihe macht aus guten Soldaten Meister."); a.plaetze = 12; }
 		{ BauArt& a = B("schrein", "Schrein", Gruppe::Glaube, "schrein", 6, 2.6f, 25, 25, 180, "Bringt langsam Glauben und erweitert den Einfluss."); a.plaetze = 4; }
 		{ BauArt& a = B("insula", "Mietshaus", Gruppe::Wohnen, "insula", 11, 6.4f, 110, 55, 420, "Drei Stockwerke, Platz für 18."); a.wohnen = 18; }
 		B("heilhaus", "Heilhaus", Gruppe::Wohnen, "heilhaus", 8, 4.8f, 40, 30, 240, "Verletzte im ganzen Reich erholen sich von selbst.");
 		{ BauArt& a = B("fischer", "Fischerhütte", Gruppe::Wirtschaft, "fischer", 8, 4.5f, 30, 0, 180, "Bis zu 3 Leute fischen hier, auch im Winter. Muss am Ufer stehen."); a.plaetze = 3; }
 		B("weinberg", "Weinberg", Gruppe::Wirtschaft, "weinberg", 9, 6, 35, 5, 140, "Bringt ganz ohne Arbeiter etwas Nahrung.");
-		B("speicher", "Kornspeicher", Gruppe::Wirtschaft, "speicher", 8, 4.6f, 55, 15, 260, "Erhöht das Lager um 200. Das Volk verbraucht ein Fünftel weniger Nahrung.");
-		B("baeckerei", "Bäckerei", Gruppe::Wirtschaft, "baeckerei", 8, 4.5f, 35, 10, 200, "Jede Ernte ergibt 40 % mehr Nahrung.");
+		B("speicher", "Kornspeicher", Gruppe::Wirtschaft, "speicher", 8, 4.6f, 55, 15, 260, "Erhöht das Lager um 200. Das Volk verbraucht ein Fünftel weniger Nahrung, und Frisches verdirbt langsamer.");
+		B("baeckerei", "Bäckerei", Gruppe::Wirtschaft, "baeckerei", 8, 4.5f, 35, 10, 200, "Backt aus frischer Nahrung Brot. Brot verdirbt nie und macht satter.");
 		{ BauArt& a = B("ausguck", "Ausguck", Gruppe::Militaer, "ausguck", 7, 2.6f, 30, 0, 200, "Günstiger Holzturm mit Bogenschütze."); a.reichweite = 30; a.schaden = 10; }
 		{ BauArt& a = B("balliste", "Ballistenturm", Gruppe::Militaer, "balliste", 8, 4.2f, 45, 55, 440, "Riesige Bolzen mit großer Reichweite. Gut gegen Häuptlinge und die Bestie."); a.reichweite = 54; a.schaden = 95; a.takt = 3.4f; }
-		{ BauArt& a = B("stall", "Reitstall", Gruppe::Militaer, "stall", 10, 7.2f, 75, 30, 340, "Bildet schnelle Reiter aus."); a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 15.f}}; }
+		{ BauArt& a = B("stall", "Reitstall", Gruppe::Militaer, "stall", 10, 7.2f, 75, 30, 340, "Schule des Reitens. Jeder Soldat kann hier aufsitzen und wird viel schneller."); a.ausbildung = {{Kaempfer::Reiter, 20, 30, 35, 15.f}}; }
 		{ BauArt& a = B("belagerung", "Belagerungswerk", Gruppe::Militaer, "belagerung", 10, 7.4f, 90, 70, 380, "Baut Katapulte, die Festungen aus der Ferne zertrümmern."); a.ausbildung = {{Kaempfer::Katapult, 60, 40, 0, 20.f}}; }
 		B("arena", "Arena", Gruppe::Militaer, "arena", 15, 9.5f, 80, 60, 480, "Alle Truppen treffen 25 % härter und erholen sich von selbst.");
 		B("statue", "Götterstatue", Gruppe::Glaube, "statue", 6, 2.6f, 10, 25, 180, "Jede Statue stärkt Gebete um 8 %, bis zu fünf.");
@@ -50,6 +50,20 @@ const std::vector<BauArt>& Daten::Bauten()
 		{ BauArt& a = B("obelisk", "Zornobelisk", Gruppe::Glaube, "obelisk", 10, 3, 30, 90, 380, "Schleudert Blitze auf Angreifer in der Nähe."); a.reichweite = 32; a.schaden = 42; a.takt = 2.6f; }
 		B("koloss", "Koloss", Gruppe::Glaube, "koloss", 26, 6.6f, 260, 320, 1400, "Das Weltwunder: 100 mehr Glauben im Speicher und gewaltiger Einfluss.");
 		B("gehege", "Kreaturengehege", Gruppe::Glaube, "gehege", 13, 8.3f, 50, 20, 260, "Deine Kreatur erholt sich doppelt so schnell und wächst schneller.");
+		{ BauArt& a = B("steinbruch", "Steinbruch", Gruppe::Wirtschaft, "steinbruch", 9, 7, 50, 0, 300, "Bis zu 5 Leute brechen hier Stein für Häuser und Mauern."); a.plaetze = 5; }
+		B("raeucherhaus", "Räucherhaus", Gruppe::Wirtschaft, "raeucherhaus", 8, 4.5f, 0, 0, 220, "Macht aus frischer Nahrung Räucherware. Sie verdirbt nie und macht satter: der beste Vorrat für den Winter.");
+		B("schmelze", "Schmelzofen", Gruppe::Wirtschaft, "schmelze", 8, 5, 0, 0, 300, "Macht aus Erz und etwas Holz Metall. Starke Gebäude und hohe Ausbildungen brauchen es.");
+		B("akademie", "Akademie", Gruppe::Glaube, "akademie", 11, 6.5f, 0, 0, 320, "Gelehrte forschen hier doppelt so schnell. Jede weitere Akademie hilft mit. Öffne den Forschungsbaum mit F.");
+
+		// Preise: Holz, Erz, Stein, Metall und die Forschung, die das Gebäude freischaltet
+		auto K = [&l](const char* id, int h, int e, int s, int m = 0, const char* f = "") { for (BauArt& a : l) if (a.id == id) { a.holz = h; a.erz = e; a.stein = s; a.metall = m; a.forschung = f; } };
+		K("haus", 40, 0, 6); K("villa", 75, 10, 35); K("brunnen", 15, 0, 20); K("taverne", 70, 10, 20); K("insula", 110, 10, 50, 0, "steinmetz"); K("heilhaus", 40, 0, 30);
+		K("muehle", 60, 5, 20); K("wassermuehle", 65, 5, 25); K("saegewerk", 50, 15, 0); K("schmiede", 60, 40, 15); K("markt", 70, 0, 20); K("speicher", 55, 0, 15); K("baeckerei", 35, 0, 20, 0, "backen"); K("raeucherhaus", 50, 0, 20, 0, "raeuchern"); K("schmelze", 50, 20, 40, 0, "metallguss");
+		K("turm", 45, 5, 30); K("grossturm", 70, 10, 70, 10, "festung"); K("katapult", 90, 40, 50, 10, "belagerung"); K("balliste", 45, 30, 20, 15, "festung"); K("burg", 220, 60, 220, 50, "festung"); K("belagerung", 90, 50, 20, 0, "belagerung");
+		K("kaserne", 80, 20, 30); K("schiessplatz", 75, 15, 10); K("stall", 75, 10, 20); K("mauer", 4, 0, 18); K("tor", 20, 4, 20); K("arena", 80, 10, 60, 0, "schauspiel");
+		K("tempel", 110, 10, 80); K("schrein", 25, 0, 25); K("statue", 10, 0, 25); K("garten", 15, 0, 10); K("theater", 70, 0, 50, 0, "schauspiel"); K("orakel", 60, 10, 60, 0, "sternkunde"); K("obelisk", 30, 10, 70, 15, "sternkunde"); K("koloss", 260, 40, 300, 80, "weltwunder"); K("gehege", 50, 5, 15); K("akademie", 70, 5, 30);
+		auto S = [&l](const char* id, int s) { for (BauArt& a : l) if (a.id == id) { a.schule = s; a.ausbildung.clear(); } };
+		S("kaserne", SchuleNah); S("burg", SchuleNah); S("schiessplatz", SchuleFern); S("stall", SchuleReiten); S("tempel", SchuleWeihe);
 
 		// nicht baubar: entstehen von selbst oder durch Wunder
 		{ BauArt& a = B("felswall", "Felswall", Gruppe::Militaer, "felswall", 7, 3.6f, 0, 0, 700, ""); a.baubar = false; }
@@ -118,12 +132,13 @@ const KampfWert& Daten::Kampf(Kaempfer k)
 		{"Wächter", 2200, 80, 4, 1.5f, 3.2f},
 		{"Aztekenschütze", 55, 9, 18, 1.8f, 3.6f},
 		{"Bestie", 1700, 62, 4.5f, 1.6f, 4.2f},
+		{"Heiler", 80, 9, 14, 2, 3.5f},
 	};
 	return werte[int(k)];
 }
 const std::vector<const char*> Daten::Namen{"Kleon", "Lysandra", "Theo", "Daphne", "Nikos", "Ismene", "Alexis", "Phoebe", "Damon", "Kalliope", "Leander", "Myrto", "Orion", "Xenia", "Timon", "Ariadne", "Jason", "Thalia", "Milo", "Selene", "Petros", "Ione", "Zenon", "Rhea", "Kastor", "Melina", "Argos", "Chloe", "Linos", "Dione"};
 const char* const Daten::JahreszeitName[4] = {"Frühling", "Sommer", "Herbst", "Winter"};
 const char* const Daten::WetterName[6] = {"Klar", "Wolkig", "Regen", "Gewitter", "Schneefall", "Nebel"};
-const char* const Daten::RolleName[6] = {"Holz", "Erz", "Nahrung", "Bau", "Gebet", "Soldat"};
+const char* const Daten::RolleName[6] = {"Holz", "Bergbau", "Nahrung", "Bau", "Gebet", "Soldat"};
 const char* const Daten::OrtName[4] = {"Erzader", "Uralter Hain", "Wildgrund", "Heilige Quelle"};
 }

@@ -1,6 +1,7 @@
 #include "GoetterSpiel.h"
 #include "Ablage.h"
 #include "Effekte.h"
+#include "Film.h"
 #include "GameFramework/PlayerInput.h"
 #include "Gotteshand.h"
 #include "Insel.h"
@@ -29,11 +30,17 @@ void AGottKamera::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("Bild="), BildName); FParse::Value(FCommandLine::Get(), TEXT("Ruhe="), BildRuhe); BildZeit = -12;
 	if (const APlayerController* C = Cast<APlayerController>(GetController())) if (C->PlayerInput) C->PlayerInput->DebugExecBindings.Empty(); // F1 bis F9 gehören dem Spiel, nicht den Entwicklerhilfen
 	if (Insel && Insel->bGeladen) FSpielstand::Hole(*this);
-	if (Insel) { Stelle(10); Hand = GetWorld()->SpawnActor<AGotteshand>(); Hand->Beginne(*Insel, *this); if (Insel->bGeladen) Hand->Weiter(); else if (Ansichten.Num() && !FParse::Param(FCommandLine::Get(), TEXT("Start"))) Hand->Los(1); }
+	bFilm = FParse::Param(FCommandLine::Get(), TEXT("Film"));
+	if (Insel) { Stelle(10); Hand = GetWorld()->SpawnActor<AGotteshand>(); Hand->Beginne(*Insel, *this); if (bFilm) { Hand->Los(1); GetWorld()->SpawnActor<AFilm>()->Beginne(*Insel, *this, *Hand); } else if (Insel->bGeladen) Hand->Weiter(); else if (Ansichten.Num() && !FParse::Param(FCommandLine::Get(), TEXT("Start"))) Hand->Los(1); }
 }
 void AGottKamera::Stand(FArchive& A) { A << MitteZiel << WeiteZiel << DrehZiel << KippZusatz; if (A.IsLoading()) { Mitte = MitteZiel; Weite = WeiteZiel; Dreh = DrehZiel; } }
 void AGottKamera::Richte(const FString& A) { TArray<FString> T; A.ParseIntoArray(T, TEXT(",")); if (T.Num() == 5) Zeige(FCString::Atof(*T[0]), FCString::Atof(*T[1]), FCString::Atof(*T[2]), FCString::Atof(*T[3]), FCString::Atof(*T[4])); }
 void AGottKamera::Zeige(float X, float Z, float W, float Grad, float Neigen) { Mitte = MitteZiel = FVector2D(X, Z); Weite = WeiteZiel = W; Dreh = DrehZiel = Grad; Kipp = Neigen; bFest = true; }
+void AGottKamera::Filme(const FVector& Von, const FVector& Nach, float Winkel, float Schaerfe, float Blende)
+{
+	const FRotator R = (Nach - Von).Rotation(); SetActorLocationAndRotation((Von + (Insel->Effekte ? Insel->Effekte->Beben : FVector::ZeroVector)) * 100, R); if (AController* C = GetController()) C->SetControlRotation(R); Kamera->SetFieldOfView(Winkel); Dreh = DrehZiel = float(R.Yaw); Mitte = MitteZiel = FVector2D(Nach.Y, Nach.X);
+	FPostProcessSettings& P = Kamera->PostProcessSettings; P.bOverride_DepthOfFieldFocalDistance = P.bOverride_DepthOfFieldFstop = P.bOverride_DepthOfFieldSensorWidth = Schaerfe > 0; P.DepthOfFieldFocalDistance = Schaerfe * 100; P.DepthOfFieldFstop = Blende; P.DepthOfFieldSensorWidth = 36;
+}
 void AGottKamera::Fotografiere(float Dt)
 {
 	if (BildName.IsEmpty() || Ansichten.IsEmpty()) return; BildZeit += FMath::Min(Dt, .1f);
@@ -44,7 +51,7 @@ void AGottKamera::Fotografiere(float Dt)
 }
 void AGottKamera::Tick(float Dt)
 {
-	Super::Tick(Dt); const APlayerController* C = Cast<APlayerController>(GetController()); if (!C || !Insel) return; Fotografiere(Dt);
+	Super::Tick(Dt); const APlayerController* C = Cast<APlayerController>(GetController()); if (!C || !Insel || bFilm) return; Fotografiere(Dt);
 	if (!bFest && Hand && !Hand->bLaeuft) DrehZiel += Dt * 3;
 	else if (!bFest && Hand && !Hand->bFertig && !Hand->Pause())
 	{

@@ -30,6 +30,8 @@ public:
 	void Los() { DrehZiel = Dreh + 25; WeiteZiel = 42; }
 	/** Blick für den Spielstand schreiben oder lesen. */
 	void Stand(FArchive& A);
+	/** Kamera für den Trailer, Orte in Metern (Unreal-Achsen). Schaerfe: Abstand, auf den scharf gestellt ist; 0 = alles scharf. */
+	void Filme(const FVector& Von, const FVector& Nach, float Winkel, float Schaerfe, float Blende); bool bFilm = false;
 	FVector2D Mitte{0, 0}; float Weite = 60, Dreh = 40;
 private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Kamera;

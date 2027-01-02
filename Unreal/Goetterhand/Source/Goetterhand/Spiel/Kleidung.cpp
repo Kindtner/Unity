@@ -94,3 +94,21 @@ FNetzdaten Kleidung::Axtblatt()
 	// Querschnitt als Keil, von der Nabe zur runden Schneide
 	FNetzdaten D; constexpr int32 N = 10, M = 8; for (const float S : {1.f, -1.f}) { const int32 B = D.P.Num(); for (int32 J = 0; J <= M; J++) for (int32 I = 0; I <= N; I++) { const float T = float(J) / M, U = float(I) / N * 2 - 1, H = FMath::Lerp(3.2f, 8.5f, T * T), Y = -(FMath::Lerp(-2.6f, 15.5f, T) - 1.9f * U * U * T); D.Ecke(V(S * FMath::Lerp(2.0f, .06f, FMath::Pow(T, .8f)) * (1 - .15f * U * U), Y, U * H - 1.2f * T), FVector2f(T, U)); } for (int32 J = 0; J < M; J++) for (int32 I = 0; I < N; I++) { const int32 A = B + J * (N + 1) + I, C = A + N + 1; if (S > 0) { D.Drei(A, A + 1, C); D.Drei(A + 1, C + 1, C); } else { D.Drei(A, C, A + 1); D.Drei(A + 1, C, C + 1); } } } D.Glaette(); if (D.N[N / 2 + 3 * (N + 1)].X < 0) { for (V& Q : D.N) Q = -Q; for (int32 K = 0; K + 2 < D.I.Num(); K += 3) Swap(D.I[K + 1], D.I[K + 2]); } return D;
 }
+FNetzdaten Kleidung::Strohhut()
+{
+	FNetzdaten D; Form::Schlauch(D, {V(0, -1, 3.4f), V(0, -1, 4.2f), V(0, -1, 9.5f), V(0, -1, 14), V(0, -1, 17.5f), V(0, -1, 18)}, {FVector2f(24, 24), FVector2f(25, 25), FVector2f(15, 15), FVector2f(7.5f, 7.5f), FVector2f(1.4f, 1.4f), FVector2f(.1f, .1f)}, 36); for (int32 K = 0; K < D.P.Num(); K++) { D.UV[K] = FVector2f(D.UV[K].X * 3, FMath::Min(.88f, D.UV[K].Y * 3)); const uint8 C = K % 2 ? 235 : 190; D.C[K] = FColor(C, C, C); } D.Glaette(); return D;
+}
+/** Kopftuch des Nilvolks: liegt am Schädel an, lässt das Gesicht frei und fällt auf die Schultern. */
+FNetzdaten Kleidung::Nemes()
+{
+	FNetzdaten D; constexpr int32 R = 14, S = 40; const float H[] = {13.2f, 12.9f, 11.8f, 10, 8, 6.2f, 4, 1, -2, -5, -9, -14, -19, -24, -28}, X[] = {.1f, 4, 6.6f, 8.3f, 9.2f, 9.7f, 10.6f, 11.8f, 12.8f, 13.6f, 14.6f, 15.6f, 16.6f, 17.2f, 17.6f}, Y[] = {.1f, 5, 8.2f, 10, 10.9f, 11.2f, 11, 10.8f, 10.5f, 10.4f, 10.6f, 11, 11.6f, 12, 12.2f};
+	for (int32 J = 0; J <= R; J++) for (int32 I = 0; I <= S; I++) { const float Offen = H[J] > 5.9f ? 0.f : FMath::Lerp(.75f, 1.12f, FMath::Clamp((6 - H[J]) / 8, 0.f, 1.f)), W = FMath::Lerp(Offen, 2 * PI - Offen, float(I) / S); D.Ecke(V(FMath::Sin(W) * X[J], FMath::Cos(W) * Y[J] - 1.2f - FMath::Max(0.f, -H[J]) * .07f, H[J]), FVector2f(float(I) / S, FMath::Min(.88f, float(J) / R)), I % 4 < 2 ? FColor(245, 245, 245) : FColor(20, 20, 20)); }
+	for (int32 J = 0; J < R; J++) for (int32 I = 0; I < S; I++) { const int32 A = J * (S + 1) + I, B = A + S + 1; D.Drei(A, A + 1, B); D.Drei(A + 1, B + 1, B); } D.Glaette(); if (D.N[S / 2 + 4 * (S + 1)].Y > 0) for (V& N : D.N) N = -N; return D;
+}
+/** Kapuze für Heiler und Mönche. */
+FNetzdaten Kleidung::Haube()
+{
+	FNetzdaten D; constexpr int32 R = 10, S = 32; const float H[] = {14.5f, 13.6f, 11.5f, 8, 4, 0, -5, -10, -14, -18, -21}, X[] = {.1f, 5, 8, 9.8f, 10.6f, 10.8f, 10.6f, 10.4f, 12, 15, 18}, Y[] = {.1f, 6, 9.6f, 11.8f, 12.6f, 12.8f, 12.4f, 11.8f, 11.6f, 12.2f, 13};
+	for (int32 J = 0; J <= R; J++) for (int32 I = 0; I <= S; I++) { const float Offen = H[J] > 9 ? 0.f : H[J] > -12 ? .80f : .5f, W = FMath::Lerp(Offen, 2 * PI - Offen, float(I) / S), F = 1 + .03f * FMath::Sin(I * .9f) * J / R; D.Ecke(V(FMath::Sin(W) * X[J] * F, FMath::Cos(W) * Y[J] * F - 1.8f, H[J]), FVector2f(float(I) / S, FMath::Min(.88f, float(J) / R)), FColor(210, 210, 210)); }
+	for (int32 J = 0; J < R; J++) for (int32 I = 0; I < S; I++) { const int32 A = J * (S + 1) + I, B = A + S + 1; D.Drei(A, A + 1, B); D.Drei(A + 1, B + 1, B); } D.Glaette(); if (D.N[S / 2 + 4 * (S + 1)].Y > 0) for (V& N : D.N) N = -N; return D;
+}

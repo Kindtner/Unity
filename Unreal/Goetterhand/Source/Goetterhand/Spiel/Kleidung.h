@@ -15,4 +15,6 @@ namespace Kleidung
 	FNetzdaten Lendentuch(float Laenge);
 	FNetzdaten Stiel(float Unten, float Oben, float R);
 	FNetzdaten Axtblatt();
+	/** Kopfbedeckungen der Völker, Nullpunkt in der Kopfmitte. */
+	FNetzdaten Strohhut(); FNetzdaten Nemes(); FNetzdaten Haube();
 }

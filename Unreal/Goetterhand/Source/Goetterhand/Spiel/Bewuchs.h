@@ -19,6 +19,7 @@ public:
 	void Erneuere(float X, float Z, float R);
 	/** Nächster loser Stein, -1 wenn keiner da ist. */
 	int32 SteinBei(float X, float Z, float R) const;
+	FVector2D SteinOrt(int32 Nr) const { return FVector2D(Kraut[Nr].X, Kraut[Nr].Z); }
 	/** Nimmt einen Stein aus der Landschaft und gibt ihn als einzelnes Modell zurück. */
 	UStaticMeshComponent* NimmStein(int32 Nr, AActor* Besitzer, USceneComponent* An);
 	/** Nimmt einen Baum aus der Landschaft und gibt ihn als einzelnes Modell zurück. */

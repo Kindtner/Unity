@@ -53,11 +53,11 @@ void FMenue::Lauf(float Dt)
 {
 	if (!Inhalt) return;
 	// Zum Prüfen: -Menue=seite und -Reiter=nummer öffnen eine Seite für ein Bild
-	static int32 Probe = -2; if (Probe == -2) { Probe = -1; FParse::Value(FCommandLine::Get(), TEXT("Menue="), Probe); } if (Probe > 0) { const ESeite S = ESeite(FMath::Min(Probe, int32(ESeite::Tasten))); Probe = -1; FParse::Value(FCommandLine::Get(), TEXT("Reiter="), Reiter); Zeige(S); }
+	static int32 Probe = -2; if (Probe == -2) { Probe = -1; FParse::Value(FCommandLine::Get(), TEXT("Menue="), Probe); } if (Probe > 0) { const ESeite S = Probe == int32(ESeite::Volk) ? ESeite::Volk : ESeite(FMath::Min(Probe, int32(ESeite::Tasten))); Probe = -1; FParse::Value(FCommandLine::Get(), TEXT("Reiter="), Reiter); Zeige(S); }
 	if (bNeu)
 	{
 		bNeu = false; Seite = Ziel; const bool bAuf = Seite != ESeite::Zu; Grund->SetVisibility(bAuf ? EVisibility::Visible : EVisibility::Collapsed); Inhalt->SetVisibility(bAuf ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed); const bool bSeite = !Hand.bLaeuft && (Seite == ESeite::Haupt || Seite == ESeite::Schwere); Inhalt->SetHAlign(bSeite ? HAlign_Left : HAlign_Center); Inhalt->SetVAlign(VAlign_Center); Inhalt->SetPadding(bSeite ? FMargin(110, 0, 0, 0) : FMargin(0));
-		TSharedRef<SWidget> W = SNew(SBox); switch (Seite) { case ESeite::Haupt: W = Haupt(); break; case ESeite::Schwere: W = Schwere(); break; case ESeite::Laden: W = Staende(false); break; case ESeite::Speichern: W = Staende(true); break; case ESeite::Einstellungen: W = Einstellungen(); break; case ESeite::Tasten: W = Tastenseite(); break; case ESeite::Frage: W = Fragebild(); break; case ESeite::Warten: W = Wartebild(); break; default: break; } Inhalt->SetContent(W);
+		TSharedRef<SWidget> W = SNew(SBox); switch (Seite) { case ESeite::Haupt: W = Haupt(); break; case ESeite::Schwere: W = Schwere(); break; case ESeite::Volk: W = Volk(); break; case ESeite::Laden: W = Staende(false); break; case ESeite::Speichern: W = Staende(true); break; case ESeite::Einstellungen: W = Einstellungen(); break; case ESeite::Tasten: W = Tastenseite(); break; case ESeite::Frage: W = Fragebild(); break; case ESeite::Warten: W = Wartebild(); break; default: break; } Inhalt->SetContent(W);
 	}
 	if (Seite == ESeite::Warten && Warten > 0 && --Warten == 0 && Tat) { const TFunction<void()> T = MoveTemp(Tat); T(); return; }
 	// Automatisch speichern: kurz vorher ein Bild machen, dann schreiben
@@ -67,7 +67,7 @@ void FMenue::Tasten(APlayerController& C)
 {
 	if (Seite == ESeite::Warten) return;
 	if (Hand.bLaeuft && !Hand.bFertig) { if (C.WasInputKeyJustPressed(EKeys::F5)) { Schnellspeichern(); return; } if (C.WasInputKeyJustPressed(EKeys::F9)) { if (FSpielstand::Lies(1).bGut) Frage(TEXT("Den Schnellspeicher laden? Alles seit dem letzten Speichern geht verloren."), TEXT("Laden"), ESeite::Zu, [this] { Lade(1); }); else if (!Offen()) Hand.Melde(TEXT("Noch kein Schnellspeicher. F5 legt ihn an."), true); return; } }
-	if (!Offen() || !C.WasInputKeyJustPressed(EKeys::Escape)) return; if (Seite == ESeite::Haupt) { if (Hand.bLaeuft) Schliesse(); } else Zeige(Seite == ESeite::Frage ? Zurueck : ESeite::Haupt);
+	if (!Offen() || !C.WasInputKeyJustPressed(EKeys::Escape)) return; if (Seite == ESeite::Haupt) { if (Hand.bLaeuft) Schliesse(); } else Zeige(Seite == ESeite::Frage ? Zurueck : Seite == ESeite::Schwere ? ESeite::Volk : ESeite::Haupt);
 }
 bool FMenue::Speichere(int32 P, bool bLeise)
 {
@@ -114,14 +114,27 @@ TSharedRef<SWidget> FMenue::Haupt()
 		return A.Kasten(V, FMargin(38, 26), .92f);
 	}
 	const int32 N = FSpielstand::Neuester(); V->AddSlot().AutoHeight()[A.Text(TEXT("Götterhand"), 88, FLinearColor(1, .66f, .22f), 2)]; V->AddSlot().AutoHeight().Padding(4, 6, 0, 26)[A.Text(Hand.Insel->bFehler ? TEXT("Der Spielstand ließ sich nicht öffnen. Er passt nicht zu dieser Fassung des Spiels.") : TEXT("Zehn Menschen, ein Lagerfeuer und du. Gewinne die Insel: mit Güte oder mit Furcht."), 24, MHell, 0, 430)];
-	if (N >= 0) { const FStandKopf S = FSpielstand::Lies(N); K(TEXT("Fortsetzen"), [this, N] { Lade(N); }, FString::Printf(TEXT("%s: Tag %d, %d Leute, %d Städte"), *FSpielstand::Name(N), S.Tag, S.Volk, S.Staedte), 1); } K(TEXT("Neues Spiel"), [this] { Zeige(ESeite::Schwere); }, FString(), N < 0 ? 1 : 0); if (N >= 0) K(TEXT("Spiel laden"), [this] { Zeige(ESeite::Laden); }); K(TEXT("Einstellungen"), [this] { Zeige(ESeite::Einstellungen); }); K(TEXT("Steuerung"), [this] { Zeige(ESeite::Tasten); }); K(TEXT("Beenden"), [this] { Beenden(); });
+	if (N >= 0) { const FStandKopf S = FSpielstand::Lies(N); K(TEXT("Fortsetzen"), [this, N] { Lade(N); }, FString::Printf(TEXT("%s: Tag %d, %d Leute, %d Städte"), *FSpielstand::Name(N), S.Tag, S.Volk, S.Staedte), 1); } K(TEXT("Neues Spiel"), [this] { Zeige(ESeite::Volk); }, FString(), N < 0 ? 1 : 0); if (N >= 0) K(TEXT("Spiel laden"), [this] { Zeige(ESeite::Laden); }); K(TEXT("Einstellungen"), [this] { Zeige(ESeite::Einstellungen); }); K(TEXT("Steuerung"), [this] { Zeige(ESeite::Tasten); }); K(TEXT("Beenden"), [this] { Beenden(); });
 	return A.Kasten(V, FMargin(40, 30), .72f);
 }
 TSharedRef<SWidget> FMenue::Schwere()
 {
-	TSharedRef<SVerticalBox> V = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 16)[A.Text(TEXT("Neues Spiel"), 52, MGold, 2)]; const struct { const TCHAR *N, *U; float S; } G[] = {{TEXT("Friedlich"), TEXT("Schwache Überfälle, viel Zeit zum Bauen"), .65f}, {TEXT("Ausgewogen"), TEXT("So ist es gedacht"), 1.f}, {TEXT("Hart"), TEXT("Starke Azteken, die oft angreifen"), 1.5f}};
-	for (const auto& Q : G) { const float S = Q.S; V->AddSlot().AutoHeight().Padding(0, 6)[Mass(A.Knopf(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[A.Text(Q.N, 28, MHell, 1)] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[A.Text(Q.U, 19, MHell)], [this, S] { Schliesse(); Hand.Los(S); }, nullptr, S == 1.f ? 1 : 0), 430, 92)]; }
-	V->AddSlot().AutoHeight().Padding(0, 20, 0, 0)[Knopf(TEXT("Zurück"), [this] { Zeige(ESeite::Haupt); }, FString(), 0, 180, 44)]; return A.Kasten(V, FMargin(40, 30), .80f);
+	TSharedRef<SVerticalBox> V = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 16)[A.Text(TEXT("Wie schwer?"), 52, MGold, 2)]; const struct { const TCHAR *N, *U; float S; } G[] = {{TEXT("Friedlich"), TEXT("Schwache Überfälle, viel Zeit zum Bauen"), .65f}, {TEXT("Ausgewogen"), TEXT("So ist es gedacht"), 1.f}, {TEXT("Hart"), TEXT("Starke Azteken, die oft angreifen"), 1.5f}};
+	for (const auto& Q : G) { const float S = Q.S; V->AddSlot().AutoHeight().Padding(0, 6)[Mass(A.Knopf(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[A.Text(Q.N, 28, MHell, 1)] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[A.Text(Q.U, 19, MHell)], [this, S] { Goetter::Simulation& Si = Hand.Insel->Spiel(); Si.WaehleStamm(Stamm, Gefaehrte); Si.Startgaben(); Schliesse(); Hand.Los(S); }, nullptr, S == 1.f ? 1 : 0), 430, 92)]; }
+	V->AddSlot().AutoHeight().Padding(0, 20, 0, 0)[Knopf(TEXT("Zurück"), [this] { Zeige(ESeite::Volk); }, FString(), 0, 180, 44)]; return A.Kasten(V, FMargin(40, 30), .80f);
+}
+/** Volk und Gefährten wählen. */
+TSharedRef<SWidget> FMenue::Volk()
+{
+	using namespace Goetter; const auto W = [](const char* T) { return FString(UTF8_TO_TCHAR(T)); }; TSharedRef<SUniformGridPanel> G = SNew(SUniformGridPanel).SlotPadding(FMargin(7)); static const TCHAR* const Land[] = {TEXT("Griechenland"), TEXT("Der Norden"), TEXT("Ägypten"), TEXT("Japan")};
+	for (int32 K = 0; K < Staemme; K++)
+	{
+		const StammArt& S = Daten::Stamm(K); const auto Mitte = [&](const FString& T, float Gr, const FLinearColor& C, int32 Art) { TSharedRef<STextBlock> X = A.Text(T, Gr, C, Art, 262); X->SetJustification(ETextJustify::Center); return X; }; const FString Weg = W(S.klassen[1]) + TEXT("  >  ") + W(S.klassen[3]) + TEXT("  >  ") + W(S.klassen[11]) + TEXT("  >  ") + W(S.klassen[15]);
+		G->AddSlot(K, 0)[Mass(A.Knopf(SNew(SBox).Padding(FMargin(12, 12))[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Mitte(W(S.name), 32, MGold, 2)] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Mitte(Land[K], 17, MMatt, 0)] + SVerticalBox::Slot().FillHeight(1).HAlign(HAlign_Center).VAlign(VAlign_Center)[Mitte(W(S.text), 20, MHell, 0)] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Mitte(Weg, 17, MMatt, 1)]], [this, K] { Stamm = K; Gefaehrte = Daten::Stamm(K).tier; }, nullptr, 0, nullptr, [this, K] { return Stamm == K; }), 292, 286)];
+	}
+	TSharedRef<SUniformGridPanel> T = SNew(SUniformGridPanel).SlotPadding(FMargin(7, 4)); for (int32 K = 0; K < Goetter::Tiere; K++) T->AddSlot(K, 0)[Mass(A.TextKnopf(W(Daten::Tier(K).name), [this, K] { Gefaehrte = K; }, FString(), 0, 22, [this, K] { return Gefaehrte == K; }), 139, 46)];
+	TSharedRef<STextBlock> Ti = A.Text(FString(), 21, MHell); Ti->SetText(TAttribute<FText>::CreateLambda([this] { return FText::FromString(UTF8_TO_TCHAR(Daten::Tier(Gefaehrte).text)); }));
+	return A.Kasten(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(8, 0, 0, 8)[A.Text(TEXT("Wähle dein Volk"), 46, MGold, 2)] + SVerticalBox::Slot().AutoHeight()[G] + SVerticalBox::Slot().AutoHeight().Padding(8, 14, 0, 4)[A.Text(TEXT("Dein göttlicher Gefährte"), 30, MGold, 2)] + SVerticalBox::Slot().AutoHeight()[T] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 14)[Ti] + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[Knopf(TEXT("Zurück"), [this] { Zeige(ESeite::Haupt); }, FString(), 0, 220, 52)] + SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[Knopf(TEXT("Weiter"), [this] { Zeige(ESeite::Schwere); }, FString(), 1, 300, 52)]], FMargin(26, 20), .93f);
 }
 TSharedRef<SWidget> FMenue::Staende(bool bSp)
 {

@@ -23,7 +23,7 @@
 /** Im Benutzerordner, damit eine neue Fassung des Spiels nichts überschreibt. Probeläufe bekommen einen eigenen Ordner. */
 static FString AblageOrdner()
 {
-	FString A; const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("Selbsttest")) || FParse::Value(FCommandLine::Get(), TEXT("Ansicht="), A, false);
+	FString A; const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("Selbsttest")) || FParse::Param(FCommandLine::Get(), TEXT("Film")) || FParse::Value(FCommandLine::Get(), TEXT("Ansicht="), A, false);
 	return bProbe ? FPaths::ProjectSavedDir() / TEXT("Probe") : FString(FPlatformProcess::UserSettingsDir()) / TEXT("Goetterhand");
 }
 
@@ -57,7 +57,7 @@ void FEinstellungen::WendeFenster()
 
 // ---------- Spielstände ----------
 TArray<uint8> FSpielstand::Inhalt, FSpielstand::KameraInhalt; TArray<FColor> FSpielstand::Bild;
-static constexpr uint32 StandMarke = 0x50534847; static constexpr int32 StandFassung = 1;
+static constexpr uint32 StandMarke = 0x50534847; static constexpr int32 StandFassung = 2;
 
 FString FSpielstand::Ordner() { return AblageOrdner() / TEXT("Spielstaende"); }
 FString FSpielstand::Pfad(int32 P) { return Ordner() / FString::Printf(TEXT("Stand_%d.gott"), P); }

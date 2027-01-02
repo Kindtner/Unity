@@ -24,6 +24,8 @@ namespace Form
 	void KleideNatur(UStaticMeshComponent& C);
 	UStaticMeshComponent* Neu(UObject* Besitzer, USceneComponent* An, UStaticMesh* Mesh, UMaterialInterface* W = nullptr, bool bSchatten = true);
 	UStaticMesh* Netz(UObject* Besitzer, const FNetzdaten& D, UMaterialInterface* W);
+	/** Ein Modell aus mehreren Stoffen; die Plätze heißen wie die Schlüssel. */
+	UStaticMesh* Netz(UObject* Besitzer, const TMap<FName, FNetzdaten>& Teile);
 	/** Modelle schauen nach -Y; Blickrichtung im Spiel in Grad von Norden nach Osten. */
 	inline FRotator Blick(float Grad) { return FRotator(0, Grad + 90, 0); }
 	/** Runde Form entlang einer Linie: Punkte und Radien (Breite, Tiefe). */

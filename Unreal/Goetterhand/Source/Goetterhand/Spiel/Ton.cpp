@@ -5,6 +5,8 @@
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWaveProcedural.h"
 
@@ -60,6 +62,36 @@ TSharedPtr<TArray<int16>, ESPMode::ThreadSafe> Komponiere(int32 Art)
 	}
 	const int32 N = D.Num(); return Mach(float(N) / HZ, Art, [&D](float T, FWerkstatt&) { const int32 I = int32(T * HZ + .5f); return I < D.Num() ? D[I] : 0.f; }, true, .9f);
 }
+/**
+ * Musik für den Trailer: 24 Takte zu 2,5 Sekunden in d-Moll, auf die Schnitte komponiert.
+ * 0 bis 3 Ruhe, 4 bis 11 Aufbau, 12 und 13 Bedrohung, 14 bis 20 Krieg, 21 Schlag und Ausklang. Links und rechts entstehen getrennt, damit es weit klingt.
+ */
+TSharedPtr<TArray<int16>, ESPMode::ThreadSafe> Filmmusik(bool bRechts)
+{
+	constexpr float Schlag = .625f, Takt = 2.5f; constexpr int32 N = 62 * HZ; TArray<float> D; D.SetNumZeroed(N); FRandomStream Z(bRechts ? 91 : 90); static const int32 Moll[] = {0, 2, 3, 5, 7, 8, 10}, Folge[24] = {0, 0, 5, 6, 0, 2, 5, 6, 3, 5, 0, 6, 0, 0, 0, 5, 2, 6, 0, 5, 6, 0, 5, 0};
+	const auto Ton = [](int32 Stufe, int32 Okt) { const int32 O = FMath::FloorToInt(Stufe / 7.f); return 73.42f * FMath::Pow(2.f, Okt + O + Moll[Stufe - O * 7] / 12.f); }; const auto Seite = [bRechts](float P) { return FMath::Sqrt(1 + (bRechts ? P : -P)); };
+	const auto Trommel = [&](float S, float F, float G) { const int32 A = int32(S * HZ); float P = 0, W = 0; for (int32 K = 0; K < int32(1.4f * HZ) && A + K < N; K++) { const float Q = float(K) / HZ; P += F * (1 + 1.6f * Ab(Q, 26)) / HZ; W += (Z.FRandRange(-1.f, 1.f) - W) * .25f; D[A + K] += (FMath::Sin(TAU * P) * Ab(Q, 4.5f) + W * Ab(Q, 32) * 1.1f) * G; } };
+	const auto Blech = [&](float S, float Dauer, float F, float G) { F *= bRechts ? 1.0025f : .9975f; const int32 A = int32(S * HZ), M = int32(Dauer * HZ); for (int32 K = 0; K < M && A + K < N; K++) { const float T = float(K) / HZ, H = FMath::SmoothStep(0.f, .10f, T) * (1 - FMath::SmoothStep(Dauer - .3f, Dauer, T)), Hell = .30f + .6f * FMath::SmoothStep(0.f, FMath::Min(.9f, Dauer * .6f), T); float V = 0; for (int32 O = 1; O < 12; O++) V += Si(F * O, T) / O * FMath::Exp(-O * (1.05f - Hell) * .7f); D[A + K] += V * H * G; } };
+	const auto Strich = [&](float S, float F, float G) { const int32 A = int32(S * HZ); for (int32 K = 0; K < int32(.22f * HZ) && A + K < N; K++) { const float T = float(K) / HZ; float V = 0; for (int32 O = 1; O < 9; O++) V += Si(F * O * (bRechts ? 1.003f : .997f), T) / O; D[A + K] += V * FMath::Min(1.f, T * 120) * Ab(T, 13) * G; } };
+	const auto Anlauf = [&](float S, float Dauer, float G) { const int32 A = int32(S * HZ); float W = 0; for (int32 K = 0; K < int32(Dauer * HZ) && A + K < N; K++) { const float Q = float(K) / (Dauer * HZ), R = Z.FRandRange(-1.f, 1.f); W += (R - W) * (.10f + .5f * Q); D[A + K] += W * Q * Q * Q * G; } };
+	for (int32 B = 0; B < 24; B++)
+	{
+		const float S = B * Takt; const int32 G = Folge[B]; const bool bKrieg = B >= 14 && B < 21, bDrohung = B == 12 || B == 13, bEnde = B >= 21, bAufbau = B >= 4 && B < 12; const float C = bKrieg ? .040f : bDrohung ? .020f : bEnde ? .055f : bAufbau ? .034f : .030f; for (const int32 K : {0, 2, 4}) Chor(D, S, Takt * (B == 23 ? 1.3f : 1.5f), Ton(G + K, 1), C); Chor(D, S, Takt * 1.5f, Ton(G, 0), C * 1.5f);
+		static const int32 Lauf[] = {0, 4, 7, 9, 11, 9, 7, 4}; if (B < 4 || bEnde) for (int32 I = 0; I < 4; I++) Zupfe(D, S + I * Schlag, Ton(G + Lauf[I * 2 % 8], 1), .17f * Seite(I % 2 ? .4f : -.4f), 2.6f, Z);
+		if (bAufbau) { for (int32 I = 0; I < 8; I++) Zupfe(D, S + I * Schlag * .5f, Ton(G + Lauf[I], 1), .17f * Seite(I % 2 ? .5f : -.5f), 2.0f, Z); const float Wann[] = {0, 1.5f, 2, 3}; const int32 Was[] = {4, 5, 7, B % 2 ? 2 : 4}; for (int32 I = 0; I < 4; I++) Zupfe(D, S + Wann[I] * Schlag, Ton(G + Was[I], 2), .24f, 2.4f, Z); }
+		if (bAufbau) { Trommel(S, 52, B < 8 ? .32f : .46f); if (B >= 8) { Trommel(S + 2.5f * Schlag, 62, .30f); Trommel(S + 3.5f * Schlag, 70, .18f); Blech(S, Takt, Ton(G, 0), .045f); } }
+		if (bDrohung) { Trommel(S, 42, .75f); Trommel(S + 3 * Schlag, 48, .40f); Blech(S, 1.1f, 73.42f, .17f); Blech(S + 2 * Schlag, 1.1f, 77.78f, .17f); }
+		if (bKrieg)
+		{
+			static const float Kraft[] = {1, .32f, .32f, .8f, .32f, .32f, .9f, .5f}; for (int32 I = 0; I < 8; I++) Trommel(S + I * Schlag * .5f, I % 3 == 0 ? 50 : 76, Kraft[I] * .50f); Trommel(S, 36, .55f); static const int32 Zug[] = {0, 0, 4, 0, 0, 2, 0, 4}; for (int32 I = 0; I < 16; I++) Strich(S + I * Schlag * .25f, Ton(G + Zug[I % 8], 1), (I % 4 == 0 ? .11f : .07f) * Seite(.35f));
+			Blech(S, Takt * .98f, Ton(G, 0), .15f); Blech(S, Takt * .98f, Ton(G + 4, 0), .10f); Blech(S, Schlag * 1.5f, Ton(G + 7, 0), .11f); Blech(S + Schlag * 1.5f, Schlag * .5f, Ton(G + 8, 0), .10f); Blech(S + Schlag * 2, Schlag * 1.95f, Ton(G + 9, 0), .13f);
+		}
+	}
+	Anlauf(17.5f, 2.5f, .22f); Anlauf(33, 2, .5f); Anlauf(50, 2.5f, .8f); Trommel(35, 34, .9f); Trommel(52.5f, 32, 1.3f); Trommel(52.52f, 41, .8f); Blech(52.5f, 2.4f, 73.42f, .16f);
+	// Glocke zum Titel
+	for (const float F : {293.7f, 587.3f, 880.f, 1420.f}) { const int32 A = int32(54.4f * HZ); for (int32 K = 0; A + K < N; K++) { const float T = float(K) / HZ; D[A + K] += Si(F, T) * Ab(T, .5f + F * .0013f) * FMath::Min(1.f, T * 90) * 55 / F; } }
+	return Mach(float(N) / HZ, 5, [&D](float T, FWerkstatt&) { const int32 I = int32(T * HZ + .5f); return I < D.Num() ? D[I] * .8f : 0.f; }, false, .9f);
+}
 }
 
 ATon::ATon() { PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Wurzel")); }
@@ -83,6 +115,9 @@ void ATon::Beginne(AInsel& I)
 	B(TEXT("klick"), [] { return Mach(.1f, 14, [](float T, FWerkstatt& W) { return Si(520, T) * Ab(T, 70) * .4f + W.R() * Ab(T, 200) * .2f; }); }); B(TEXT("nein"), [] { return Mach(.35f, 15, [](float T, FWerkstatt&) { return (Si(146, T) + Si(155, T) * .7f) * Ab(T, 10) * .4f; }); });
 	B(TEXT("greif"), [] { return Mach(.45f, 16, [](float T, FWerkstatt& W) { return W.Tief(W.R(), .12f + T * .2f) * FMath::Sin(T / .45f * PI) * .7f + Si(190 + T * 260, T) * FMath::Sin(T / .45f * PI) * .1f; }); });
 	B(TEXT("wolf"), [] { return Mach(3.2f, 17, [](float T, FWerkstatt& W) { const float F = 270 + 190 * FMath::SmoothStep(0.f, .7f, T) - 120 * FMath::SmoothStep(1.9f, 3.1f, T); static thread_local float P = 0; if (T < 1e-5f) P = 0; P += F * (1 + .008f * FMath::Sin(T * 34)) / HZ; return (FMath::Sin(TAU * P) + .35f * FMath::Sin(TAU * P * 2) + .15f * FMath::Sin(TAU * P * 3) + W.R() * .03f) * FMath::SmoothStep(0.f, .25f, T) * FMath::Min(1.f, (3.2f - T) * 1.3f) * .4f; }, false, .9f); });
+	// Stimmen der Gefährten: Obertöne um einen Formanten, dazu rauer Atem
+	const auto Ruf = [&B](const TCHAR* Name, int32 Saat, float Da, float F0, float F1, float Formant, float Rau) { B(Name, [=] { return Mach(Da, Saat, [=](float T, FWerkstatt& W) { const float U = T / Da, F = FMath::Lerp(F0, F1, U), Ph = TAU * (F0 * T + (F1 - F0) * T * T / (2 * Da)) + .5f * FMath::Sin(T * 31); float S = 0; for (int32 K = 1; K < 15; K++) S += FMath::Sin(Ph * K + .6f * K * FMath::Sin(T * 13)) * FMath::Exp(-FMath::Square((F * K - Formant) / (Formant * .75f))); const float Zittern = 1 - Rau * (.35f + .35f * FMath::Sin(TAU * 27 * T + 2 * FMath::Sin(T * 7))); return (S * .34f * Zittern + W.Tief(W.R(), .16f) * Rau * .7f * Zittern) * FMath::SmoothStep(0.f, .14f, U) * (1 - FMath::SmoothStep(.5f, 1.f, U)); }, false, .55f); }); };
+	Ruf(TEXT("loewe"), 41, 2.6f, 88, 62, 420, .95f); Ruf(TEXT("baer"), 42, 2.0f, 74, 58, 300, 1); Ruf(TEXT("hirsch"), 43, 2.4f, 150, 205, 620, .35f); Ruf(TEXT("stier"), 44, 2.0f, 112, 84, 360, .45f); Ruf(TEXT("eber"), 45, .8f, 96, 70, 520, 1); Ruf(TEXT("panther"), 46, 1.5f, 120, 82, 700, .9f); Ruf(TEXT("drache"), 47, 3.2f, 64, 44, 340, 1);
 	B(TEXT("schrei"), [] { return Mach(.55f, 18, [](float T, FWerkstatt& W) { const float F = 245 - T * 170; float S = 0; for (int32 K = 1; K < 10; K++) S += Si(F * K, T) * FMath::Exp(-FMath::Square((F * K - 850) / 420)); return S * Ab(T, 5) * .5f + W.Tief(W.R(), .3f) * Ab(T, 9) * .25f; }, false, .2f); });
 	B(TEXT("platsch"), [] { return Mach(1.1f, 19, [](float T, FWerkstatt& W) { return W.Hoch(W.Tief(W.R(), .45f), .03f) * (Ab(T, 7) + .3f * Ab(FMath::Abs(T - .25f), 9)) * 1.1f + Si(120 - T * 60, T) * Ab(T, 14) * .4f; }); });
 	B(TEXT("welle"), [] { return Mach(8, 20, [](float T, FWerkstatt& W) { return W.Tief(W.R(), .07f) * 3 * FMath::SmoothStep(0.f, 1.5f, T) * FMath::Min(1.f, (8 - T) * .5f); }); });
@@ -104,6 +139,7 @@ void ATon::Beginne(AInsel& I)
 		return Mach(20, 37, [](float T, FWerkstatt& W) { float S = 0; for (int32 K = 0; K < 7; K++) { const float G = (K % 2 ? 190.f : 112.f) * (1 + .03f * K), Silbe = FMath::Max(0.f, FMath::Sin(T * (9 + K * 1.3f) + 2.2f * FMath::Sin(T * (.9f + K * .17f)) + K)) * FMath::SmoothStep(.0f, .6f, FMath::Sin(T * (.45f + K * .06f) + K * 1.7f)), F1 = 420 + 260 * FMath::Sin(T * (3.1f + K * .4f) + K), P = G * (1 + .06f * FMath::Sin(T * 1.7f + K)) * T; for (int32 H = 1; H < 8; H++) S += FMath::Sin(TAU * P * H) * FMath::Exp(-FMath::Square((G * H - F1) / 220)) * Silbe * .05f; } return W.Tief2(S, .5f) * 1.6f; }, true, .5f);
 	});
 	for (int32 K = 0; K < 3; K++) B(K == 0 ? TEXT("m_tag") : K == 1 ? TEXT("m_nacht") : TEXT("m_kampf"), [K] { return Komponiere(K); });
+	if (FParse::Param(FCommandLine::Get(), TEXT("Film"))) { B(TEXT("f_links"), [] { return Filmmusik(false); }); B(TEXT("f_rechts"), [] { return Filmmusik(true); }); }
 }
 USoundWaveProcedural* ATon::Welle(const FProbe& D, bool bSchleife)
 {
@@ -114,11 +150,20 @@ USoundWaveProcedural* ATon::Welle(const FProbe& D, bool bSchleife)
 }
 void ATon::Spiele(const TCHAR* Name, const FVector& P, float Laut)
 {
-	const FProbe* D = Proben.Find(FName(Name)); if (!D || Gesamt <= 0) return; const double Jetzt = FPlatformTime::Seconds(); double& V = Zuletzt.FindOrAdd(FName(Name)); if (Jetzt - V < .06) return;
+	const FProbe* D = Proben.Find(FName(Name)); if (!D || Gesamt <= 0) return; const double Jetzt = bFilm ? GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds(); double& V = Zuletzt.FindOrAdd(FName(Name)); if (Jetzt - V < .06) return;
 	const APlayerController* C = GetWorld()->GetFirstPlayerController(); if (!C || !C->PlayerCameraManager || FVector::Dist(C->PlayerCameraManager->GetCameraLocation(), P * 100) > 27000) return; V = Jetzt;
+	if (bFilm) { const FVector Zu = P - C->PlayerCameraManager->GetCameraLocation() * .01; const float Nah = FMath::Square(1 - float(Zu.Size()) / 275), Seite = .6f * float(FVector::DotProduct(Zu.GetSafeNormal(), FRotationMatrix(C->PlayerCameraManager->GetCameraRotation()).GetUnitAxis(EAxis::Y))); const float G = FMath::Clamp(Laut, 0.f, 1.5f) * Nah * .75f; FStimme& S = Stimmen.AddDefaulted_GetRef(); S.D = *D; S.Tempo = FMath::FRandRange(.9, 1.12); S.L = G * FMath::Sqrt(1 - Seite); S.R = G * FMath::Sqrt(1 + Seite); return; }
 	UGameplayStatics::PlaySoundAtLocation(this, Welle(*D, false), P * 100, FMath::Clamp(Laut, 0.f, 1.5f) * Gesamt * Klaenge, FMath::FRandRange(.9f, 1.12f), 0, Abfall);
 }
-void ATon::Sage(const TCHAR* Name, float Laut) { const FProbe* D = Proben.Find(FName(Name)); if (D && Gesamt > 0) { double& V = Zuletzt.FindOrAdd(FName(Name)); const double J = FPlatformTime::Seconds(); if (J - V < .06) return; V = J; UGameplayStatics::PlaySound2D(this, Welle(*D, false), Laut * Gesamt * Klaenge); } }
+/** Mischt Umgebung, Klänge und Filmmusik für ein Bild des Trailers. */
+void ATon::Mische(TArray<float>& Aus, int32 N, bool bMusik)
+{
+	const int32 A = Aus.Num(); Aus.AddZeroed(N * 2); constexpr double Schritt = HZ / 48000.0; const auto Lies = [](const TArray<int16>& D, double P) { const int32 I = int32(P); const float F = float(P - I); return (D[I] * (1 - F) + D[FMath::Min(I + 1, D.Num() - 1)] * F) / 32768.f; };
+	for (auto& P : Schleifen) { if (!P.Key.ToString().StartsWith(TEXT("s_"))) continue; FSchleife& S = P.Value; for (int32 K = 0; K < N; K++) { const float V = Lies(*S.D, S.Stelle) * S.Ist * .7f; Aus[A + K * 2] += V; Aus[A + K * 2 + 1] += V; S.Stelle += Schritt; if (S.Stelle >= S.D->Num()) S.Stelle -= S.D->Num(); } }
+	for (int32 I = Stimmen.Num() - 1; I >= 0; I--) { FStimme& S = Stimmen[I]; for (int32 K = 0; K < N && S.Stelle < S.D->Num(); K++) { const float V = Lies(*S.D, S.Stelle); Aus[A + K * 2] += V * S.L; Aus[A + K * 2 + 1] += V * S.R; S.Stelle += Schritt * S.Tempo; } if (S.Stelle >= S.D->Num()) Stimmen.RemoveAtSwap(I); }
+	if (!bMusik) return; const FProbe *L = Proben.Find(TEXT("f_links")), *R = Proben.Find(TEXT("f_rechts")); if (!L || !R) return; for (int32 K = 0; K < N && FilmStelle < (*L)->Num() && FilmStelle < (*R)->Num(); K++) { Aus[A + K * 2] += Lies(**L, FilmStelle) * .85f; Aus[A + K * 2 + 1] += Lies(**R, FilmStelle) * .85f; FilmStelle += Schritt; }
+}
+void ATon::Sage(const TCHAR* Name, float Laut) { if (bFilm) return; const FProbe* D = Proben.Find(FName(Name)); if (D && Gesamt > 0) { double& V = Zuletzt.FindOrAdd(FName(Name)); const double J = FPlatformTime::Seconds(); if (J - V < .06) return; V = J; UGameplayStatics::PlaySound2D(this, Welle(*D, false), Laut * Gesamt * Klaenge); } }
 void ATon::Setze(const TCHAR* Name, float Laut) { if (FSchleife* S = Schleifen.Find(FName(Name))) S->Soll = Laut; }
 void ATon::Tick(float Dt)
 {

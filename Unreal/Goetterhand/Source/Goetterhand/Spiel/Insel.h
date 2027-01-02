@@ -46,7 +46,9 @@ public:
 	/** Pfade und Brandflecken schreiben oder lesen. */
 	void Spuren(FArchive& A);
 	/** Helligkeit (-1 bis 1) und Bewegungsunschärfe aus dem Menü. */
-	void Bildwerte(float Hell, bool bUnschaerfe);
+	void Bildwerte(float Hell, bool bUnschaerfe); float Helligkeit = 0;
+	/** Für den Trailer: Nach einem Schnitt soll sich das Auge sofort anpassen. */
+	void Blende(bool bSchnell);
 	UPROPERTY() TObjectPtr<AVolk> Volk;
 	/** Punkt, an dem ein Strahl (Meter, Unreal-Achsen) auf Land oder Meer trifft. */
 	bool Strahl(const FVector& Von, const FVector& Richtung, FVector& Treffer) const;

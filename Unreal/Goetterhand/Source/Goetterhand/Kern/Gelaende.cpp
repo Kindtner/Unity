@@ -14,9 +14,13 @@ float Gelaende::H(float x, float z) const
 	float fein = (w.Fbm(x * .55f, z * .55f, 3) - .44f) * .10f * Weich(-1, 1.5f, h);
 	if (steil > 0)
 	{
-		// Felsbänke: schräg geschichtet, dazu scharfe Grate
-		const float schicht = h * .42f + w.Fbm(x * .05f, z * .05f, 3) * 3, stufe = schicht - std::floor(schicht), grat = 1 - std::fabs(w.Fbm(x * .16f + 9, z * .16f - 4, 4) * 2 - .94f);
-		fein += steil * ((Weich(.15f, .6f, stufe) - stufe) * 1.5f + (grat - .8f) * 2.2f + (w.Fbm(x * .9f, z * .9f, 2) - .37f) * .35f);
+		// Felswände: Rippen und Rinnen laufen den Hang hinab, quer dazu grobe Blöcke und scharfe Grate. Bänke nur an wenigen Stellen.
+		const float gx = w.H(x + 7, z) - w.H(x - 7, z), gz = w.H(x, z + 7) - w.H(x, z - 7), gl = std::max(.01f, std::sqrt(gx * gx + gz * gz)), rx = gx / gl, rz = gz / gl;
+		const auto Kamm = [](float n) { return 1 - std::fabs(n * 2 - .94f); };
+		const float bieg = (w.Fbm(x * .03f + 20, z * .03f + 60, 3) - .44f) * .9f;
+		const float rippe = Kamm(w.Fbm(rx * 3.4f + x * .012f + bieg + 50, rz * 3.4f + z * .012f + bieg + 50, 3)), fels = Kamm(w.Fbm(x * .050f + 3, z * .050f + 8, 4)), grat = Kamm(w.Fbm(x * .15f + 9, z * .15f - 4, 4));
+		const float wand = Weich(.55f, 1.2f, w.Steigung(x, z)), schicht = h * .16f + w.Fbm(x * .025f, z * .025f, 3) * 11, stufe = schicht - std::floor(schicht), bank = Weich(.50f, .68f, w.Fbm(x * .03f + 70, z * .03f + 20, 2));
+		fein += steil * ((rippe - .78f) * (4 + 4 * wand) + (fels - .78f) * 7 + (grat - .78f) * 2.4f + (Weich(.2f, .8f, stufe) - stufe) * 1.3f * bank + (w.Fbm(x * .8f, z * .8f, 2) - .37f) * .5f);
 	}
 	return h + fein;
 }

@@ -41,7 +41,9 @@ void AEffekte::Spritzer(const FVector& P, int32 N, float Kraft) { for (int32 I =
 void AEffekte::Flamme(const FVector& P, float R, float Staerke, float Dt)
 {
 	const FVector W(Insel->Wind.X * Insel->Wind.Z * 1.1, Insel->Wind.Y * Insel->Wind.Z * 1.1, 0); const auto Oft = [Dt](float Rate) { const float E = Rate * Dt; return int32(E) + (FMath::FRand() < FMath::Frac(E) ? 1 : 0); };
-	for (int32 I = Oft(11 * Staerke); I > 0; I--) Wirf(ETeil::Feuer, P + Scheibe(R * .7f) + FVector(0, 0, R * .7f), W + FVector(0, 0, Zu(.5f, 1.1f) * (1 + R * .5f)), FLinearColor(.42f, Zu(.26f, .36f), Zu(.14f, .24f), .7f), R * Zu(1.5f, 2.4f), Zu(.7f, 1.2f), 1.15f, 0, .8f);
+	// Große Feuer bestehen aus mehr Zungen, nicht aus größeren: sonst wirken sie wie Watte
+	const float Z = FMath::Min(R, .7f), Mehr = 1 + FMath::Max(0.f, R - .7f) * 2;
+	for (int32 I = Oft(11 * Staerke * Mehr); I > 0; I--) Wirf(ETeil::Feuer, P + Scheibe(R * .7f) + FVector(0, 0, Z * .7f), W + FVector(0, 0, Zu(.5f, 1.1f) * (1 + R * .5f)), FLinearColor(.42f, Zu(.26f, .36f), Zu(.14f, .24f), .7f), Z * Zu(1.5f, 2.4f), Zu(.7f, 1.2f), 1.15f, 0, R > .7f ? .62f : .8f);
 	for (int32 I = Oft(6 * Staerke); I > 0; I--) Wirf(ETeil::Funke, P + Scheibe(R * .6f) + FVector(0, 0, R), W * 1.5 + Kugel(.6f) + FVector(0, 0, Zu(1.4f, 3.4f)), Glutrot, Zu(.025f, .07f), Zu(.8f, 2.2f), .4f);
 	for (int32 I = Oft(2.2f * Staerke); I > 0; I--) Rauch(P + FVector(0, 0, R * 2.6f), 1, FLinearColor(.05f, .047f, .045f, .26f), R * .3f, 1.5f, R * 1.5f, 4.2f);
 }

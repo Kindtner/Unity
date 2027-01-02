@@ -10,7 +10,7 @@ namespace Tierbau
 	FNetzdaten Huelle(const TArray<FKapsel>& T, float Zelle, float Weich, FColor Bauch, float BauchMenge, bool bHoch);
 }
 
-enum class ETier : uint8 { Wolf, Pferd, Bestie, Hirsch, Moewe };
+enum class ETier : uint8 { Wolf, Pferd, Bestie, Hirsch, Moewe, Loewe, Baer, Stier, Eber, Panther, Drache };
 
 /** Ein Tier aus mehreren Hüllen mit Gelenken. X ist vorn. Die Netze werden je Art einmal gebaut und geteilt. */
 class FTier
