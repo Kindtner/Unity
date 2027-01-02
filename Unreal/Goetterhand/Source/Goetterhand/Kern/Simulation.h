@@ -58,6 +58,8 @@ public:
 	explicit Simulation(Welt& welt, uint32_t saat = 11);
 	Simulation(const Simulation&) = delete; Simulation& operator=(const Simulation&) = delete;
 	void Schritt(float dt);
+	/** Ganze Partie auf ein Band schreiben oder von dort lesen. false: Das Band passt nicht. */
+	bool Tausche(class Band& b);
 
 	// Auskünfte
 	V2 Feuerstelle() const { return welt.start; }

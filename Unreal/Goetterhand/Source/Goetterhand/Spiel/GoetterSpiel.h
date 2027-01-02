@@ -3,7 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "GoetterSpiel.generated.h"
 
-class AInsel; class UCameraComponent;
+class AInsel; class AGotteshand; class UCameraComponent;
 
 UCLASS()
 class AGoetterSpiel : public AGameModeBase
@@ -25,9 +25,16 @@ public:
 	virtual void Tick(float Dt) override;
 	/** Feste Ansicht für Bilder; Meter auf der Karte. */
 	void Zeige(float X, float Z, float Weite, float Grad, float Neigen);
+	/** Blick auf einen Ort der Karte richten. */
+	void Springe(float X, float Z, float Abstand = -1) { MitteZiel = FVector2D(X, Z); if (Abstand > 0) WeiteZiel = Abstand; }
+	void Los() { DrehZiel = Dreh + 25; WeiteZiel = 42; }
+	/** Blick für den Spielstand schreiben oder lesen. */
+	void Stand(FArchive& A);
+	FVector2D Mitte{0, 0}; float Weite = 60, Dreh = 40;
 private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Kamera;
-	UPROPERTY() TObjectPtr<AInsel> Insel;
-	FVector2D Mitte{0, 0}, MitteZiel{0, 0}; float Weite = 60, WeiteZiel = 60, Dreh = 40, DrehZiel = 40, Kipp = 0; bool bFest = false; float Boden = 0;
-	void Stelle(float Dt);
+	UPROPERTY() TObjectPtr<AInsel> Insel; UPROPERTY() TObjectPtr<AGotteshand> Hand;
+	FVector2D MitteZiel{0, 0}; float WeiteZiel = 60, DrehZiel = 40, Kipp = 0, KippZusatz = 0; bool bFest = false; float Boden = 0;
+	TArray<FString> Ansichten; FString BildName; int32 BildNr = 0; float BildZeit = 0, BildRuhe = 8;
+	void Stelle(float Dt); void Fotografiere(float Dt); void Richte(const FString& A);
 };

@@ -96,8 +96,8 @@ public:
 
 private:
 	static constexpr float Z = 6; static constexpr int G = 200;
-	const Welt& w; std::vector<uint8_t> frei; std::vector<float> g; std::vector<int> von, stempel; int lauf = 0;
-	std::set<std::pair<float, int>> offen;
+	const Welt& w; std::vector<uint8_t> frei; std::vector<float> g; std::vector<int> von, stempel, flaeche; int lauf = 0;
+	std::vector<std::pair<float, int>> offen;
 	static V2 P(int k) { return V2{(float(k % G) + .5f) * Z - float(Welt::Halb), (float(k / G) + .5f) * Z - float(Welt::Halb)}; }
 	static int K(V2 p) { return KlemmI(int((p.z + Welt::Halb) / Z), 0, G - 1) * G + KlemmI(int((p.x + Welt::Halb) / Z), 0, G - 1); }
 	int Nahe(int k) const;

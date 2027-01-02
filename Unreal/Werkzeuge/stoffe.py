@@ -86,7 +86,7 @@ def sammlung():
     c = LIB.load_asset(pfad) if LIB.does_asset_exist(pfad) else TOOLS.create_asset('MPC_Welt', PFAD, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     hat_s, hat_v = {str(p.get_editor_property('parameter_name')) for p in c.get_editor_property('scalar_parameters')}, {str(p.get_editor_property('parameter_name')) for p in c.get_editor_property('vector_parameters')}
     s, v = list(c.get_editor_property('scalar_parameters')), list(c.get_editor_property('vector_parameters'))
-    for k, w in {'Schnee': 0, 'Naesse': 0, 'Regen': 0, 'Nacht': 0, 'Grenze': .25, 'Gesinnung': 0}.items():
+    for k, w in {'Schnee': 0, 'Naesse': 0, 'Regen': 0, 'Nacht': 0, 'Grenze': .25, 'Gesinnung': 0, 'Leucht': 1}.items():
         if k not in hat_s: p = unreal.CollectionScalarParameter(); p.set_editor_property('parameter_name', k); p.set_editor_property('default_value', w); s.append(p)
     for k, w in {'Wind': (.8, .6, .5, 0), 'Jahreszeit': (0, 1, 0, 0), 'Hand': (0, 0, -9999, 0)}.items():  # Wind: Richtung x/y, Staerke
         if k not in hat_v: p = unreal.CollectionVectorParameter(); p.set_editor_property('parameter_name', k); p.set_editor_property('default_value', unreal.LinearColor(*w)); v.append(p)
@@ -104,7 +104,7 @@ struct Fn {
 
 
 def boden():
-    s = Stoff('M_Boden', fully_rough=False, tangent_space_normal=False); p = s.ort(); dx, dy = s.ab(p); vc = s.n('VertexColor'); ein = dict(P=p, Px=dx, Py=dy, N=s.n('VertexNormalWS'), V=vc, VA=(vc, 'A'), Schnee=s.welt('Schnee'), Naesse=s.welt('Naesse'), Zeit4=s.welt('Jahreszeit'), Grenze=s.welt('Grenze'), Hand=s.welt('Hand'), T=s.n('Time'), Blick=s.n('CameraPositionWS'))
+    s = Stoff('M_Boden', fully_rough=False, tangent_space_normal=False); p = s.ort(); dx, dy = s.ab(p); vc = s.n('VertexColor'); ein = dict(P=p, Px=dx, Py=dy, N=s.n('VertexNormalWS'), V=vc, VA=(vc, 'A'), Schnee=s.welt('Schnee'), Naesse=s.welt('Naesse'), Zeit4=s.welt('Jahreszeit'), Grenze=s.welt('Grenze'), Hand=s.welt('Hand'), T=s.n('Time'), Leucht=s.welt('Leucht'), Blick=s.n('CameraPositionWS'))
     for k, t in dict(Gras='aerial_grass_rock', Wald='forrest_ground_01', Erde='brown_mud_leaves_01', Sand='coast_sand_01', Kies='gravelly_sand', Fels='rock_face_03', Firn='snow_02').items():
         ein[k + 'C'] = s.tex(k + 'C', B + t + '_farbe'); ein[k + 'N'] = s.tex(k + 'N', B + t + '_normal', 'normal'); ein[k + 'A'] = s.tex(k + 'A', B + t + '_arm', 'maske')
     ein['Karte'] = s.tex('Karte', '/Engine/EngineResources/Black', 'farbe')
@@ -116,23 +116,24 @@ def boden():
     c = lerp(C.SampleGrad(S, uv, a, b).rgb, C.SampleGrad(S, uw, aw, bw).rgb, fern); n = (N.SampleGrad(S, uv, a, b).rg * 2 - 1) * (1 - fern * .5); m = lerp(A.SampleGrad(S, uv, a, b).rgb, A.SampleGrad(S, uw, aw, bw).rgb, fern); }
   float Mix(float w, float hoch) { return smoothstep(.34, .66, w + (hoch - .5) * 2.4 * w * (1 - w)); }
 };
-Fn f; SamplerState S = GrasCSampler; float3 m = P * .01, n0 = normalize(N); float2 u = m.xy, ua = Px.xy * .01, ub = Py.xy * .01; float weit = length(Blick - P) * .01, fern = .30 + .55 * smoothstep(20, 160, weit);
+Fn f; SamplerState S = GrasCSampler; float3 m = P * .01, n0 = normalize(N); float2 u = m.xy, ua = Px.xy * .01, ub = Py.xy * .01; float weit = length(Blick - P) * .01, fern = .10 + .70 * smoothstep(12, 150, weit);
 float gross = f.F(u * .011), mittel = f.F(u * .07 + 31), fein = f.R(u * .9); float4 k = Karte.SampleLevel(KarteSampler, (u + 600) / 1200, 0);
-float wald = V.r, fels = V.g, ufer = V.b, acker = max(VA, k.r * (.75 + .5 * (mittel - .45))); float3 c, c2, a, a2; float2 n, n2;
+// Der Editor speichert Eckfarben sRGB-verschluesselt, hier wieder entschluesseln
+float3 art = lerp(V / 12.92, pow((V + .055) / 1.055, 2.4), step(.04045, V)); float wald = art.r, fels = art.g, ufer = art.b, acker = max(VA, k.r * (.75 + .5 * (mittel - .45))); float3 c, c2, a, a2; float2 n, n2;
 // Gras, je nach Jahreszeit
 Lage0: f.Lage(GrasC, GrasN, GrasA, S, u / 7.5, ua / 7.5, ub / 7.5, fern, c, n, a);
-float l = dot(c, float3(.3, .6, .1)); float3 ton = Zeit4.r * float3(.62, 1.02, .30) + Zeit4.g * float3(.66, .90, .30) + Zeit4.b * float3(1.02, .78, .30) + Zeit4.a * float3(.80, .74, .44); c = lerp(c, l * ton * 1.75, .72) * lerp(.72, 1.22, gross) * lerp(float3(1.1, 1.0, .8), float3(.9, 1.03, .95), mittel);
+float l = dot(c, float3(.3, .6, .1)); float3 ton = Zeit4.r * float3(.58, .88, .30) + Zeit4.g * float3(.66, .78, .32) + Zeit4.b * float3(.98, .76, .34) + Zeit4.a * float3(.80, .74, .48); c = lerp(c * .62, l * ton * .88, .74) * lerp(.72, 1.22, gross) * lerp(float3(1.1, 1.0, .8), float3(.9, 1.03, .95), mittel);
 // trockene, lichte Flecken
-if (1) { float w = f.Mix(saturate((mittel - .50) * 3.4) * .8, l * 2); if (w > .01) { f.Lage(ErdeC, ErdeN, ErdeA, S, u / 5, ua / 5, ub / 5, fern, c2, n2, a2); c = lerp(c, c2 * float3(1.0, .93, .8) * .95, w * .75); n = lerp(n, n2, w); a = lerp(a, a2, w); } }
-if (wald > .01) { f.Lage(WaldC, WaldN, WaldA, S, u / 4.5, ua / 4.5, ub / 4.5, fern, c2, n2, a2); float w = f.Mix(saturate(wald * 1.15), dot(c2, .33) * 2.2); c2 *= lerp(1, float3(1.25, .95, .7), Zeit4.b) * .9; c = lerp(c, c2, w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
-if (acker > .01) { f.Lage(ErdeC, ErdeN, ErdeA, S, u / 4, ua / 4, ub / 4, fern, c2, n2, a2); float w = f.Mix(saturate(acker), dot(c2, .33) * 2.4); c = lerp(c, c2 * float3(1.05, .98, .88), w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
-if (ufer > .01) { f.Lage(SandC, SandN, SandA, S, u / 3.6, ua / 3.6, ub / 3.6, fern, c2, n2, a2); float w = f.Mix(saturate(ufer * 1.1), .55); float3 c3, a3; float2 n3; float kies = smoothstep(.50, .62, f.F(u * .05 + 90)) * .9; f.Lage(KiesC, KiesN, KiesA, S, u / 3, ua / 3, ub / 3, fern, c3, n3, a3); c2 = lerp(c2 * float3(1.10, 1.03, .90), c3, kies); n2 = lerp(n2, n3, kies); a2 = lerp(a2, a3, kies); c = lerp(c, c2, w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
+if (1) { float w = f.Mix(saturate((mittel - .50) * 3.4) * .8, l * 2); if (w > .01) { f.Lage(ErdeC, ErdeN, ErdeA, S, u / 5, ua / 5, ub / 5, fern, c2, n2, a2); c2 = lerp(c2, dot(c2, .33) * float3(1.16, .98, .76), .68) * .52; c = lerp(c, c2, w * .75); n = lerp(n, n2, w); a = lerp(a, a2, w); } }
+if (wald > .01) { f.Lage(WaldC, WaldN, WaldA, S, u / 4.5, ua / 4.5, ub / 4.5, fern, c2, n2, a2); float w = f.Mix(saturate(wald * 1.15), dot(c2, .33) * 2.2); c2 = lerp(c2, dot(c2, .33) * float3(1.10, .98, .80), .5) * lerp(1, float3(1.25, .95, .7), Zeit4.b) * .42; c = lerp(c, c2, w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
+if (acker > .01) { f.Lage(ErdeC, ErdeN, ErdeA, S, u / 4, ua / 4, ub / 4, fern, c2, n2, a2); float w = f.Mix(saturate(acker), dot(c2, .33) * 2.4); c2 = lerp(c2, dot(c2, .33) * float3(1.14, .98, .78), .68) * .55; c = lerp(c, c2, w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
+if (ufer > .01) { f.Lage(SandC, SandN, SandA, S, u / 3.6, ua / 3.6, ub / 3.6, fern, c2, n2, a2); float w = f.Mix(saturate(ufer * 1.1), .55); float3 c3, a3; float2 n3; float kies = smoothstep(.50, .62, f.F(u * .05 + 90)) * .9; f.Lage(KiesC, KiesN, KiesA, S, u / 3, ua / 3, ub / 3, fern, c3, n3, a3); c2 = lerp(lerp(c2, dot(c2, .33) * float3(1.12, 1.0, .82), .6) * .78, c3 * .72, kies); n2 = lerp(n2, n3, kies); a2 = lerp(a2, a3, kies); c = lerp(c, c2, w); n = lerp(n, n2, w); a = lerp(a, a2, w); }
 float3 wn = normalize(n0 + float3(n * 1.15, 0));
 // Fels von drei Seiten
 float fw = saturate(max(fels, smoothstep(.80, .66, n0.z)) * 1.1);
 if (fw > .01) { float3 g = pow(abs(n0), 5); g /= g.x + g.y + g.z; float q = 6.5; float3 cx, cy, cz, ax, ay, az; float2 nx, ny, nz; float3 dxm = Px * .01 / q, dym = Py * .01 / q, mq = m / q;
   f.Lage(FelsC, FelsN, FelsA, S, float2(mq.y, -mq.z), float2(dxm.y, -dxm.z), float2(dym.y, -dym.z), fern * .7, cx, nx, ax); f.Lage(FelsC, FelsN, FelsA, S, float2(mq.x, -mq.z), float2(dxm.x, -dxm.z), float2(dym.x, -dym.z), fern * .7, cy, ny, ay); f.Lage(FelsC, FelsN, FelsA, S, mq.xy, dxm.xy, dym.xy, fern * .7, cz, nz, az);
-  c2 = cx * g.x + cy * g.y + cz * g.z; c2 = lerp(c2, dot(c2, .33) * float3(1.03, 1.0, .95), .45) * lerp(.72, 1.15, f.F(float2(m.x + m.y, m.z * 3) * .06)); float moos = smoothstep(.62, .86, n0.z + (mittel - .45) * .6) * smoothstep(60, 20, m.z); c2 = lerp(c2, c2 * float3(.62, .74, .32) * 1.2, moos * .8); a2 = ax * g.x + ay * g.y + az * g.z; float3 nn = float3(0, nx.x, -nx.y) * g.x + float3(ny.x, 0, -ny.y) * g.y + float3(nz, 0) * g.z;
+  c2 = cx * g.x + cy * g.y + cz * g.z; c2 = lerp(c2, dot(c2, .33) * float3(1.03, 1.0, .95), .62) * .74 * lerp(.72, 1.15, f.F(float2(m.x + m.y, m.z * 3) * .06)); float moos = smoothstep(.62, .86, n0.z + (mittel - .45) * .6) * smoothstep(60, 20, m.z); c2 = lerp(c2, c2 * float3(.62, .74, .32) * 1.2, moos * .8); a2 = ax * g.x + ay * g.y + az * g.z; float3 nn = float3(0, nx.x, -nx.y) * g.x + float3(ny.x, 0, -ny.y) * g.y + float3(nz, 0) * g.z;
   float w = f.Mix(fw, dot(c2, .33) * 2.2); c = lerp(c, c2, w); a = lerp(a, a2, w); wn = normalize(lerp(wn, normalize(n0 + nn * 1.35), w)); }
 // Nachbarschaft des Meeres: dunkler, glaenzender Saum, darunter Meeresgrund
 float nass = smoothstep(1.0 + mittel * .8, .05, m.z); nass = max(nass, Naesse * (.55 + .45 * mittel)); c = lerp(c, c * float3(.52, .50, .48), nass * .85); float rau = lerp(saturate(a.g * 1.05 + .08), .32, nass * .75);
@@ -143,7 +144,7 @@ c = lerp(c, float3(.018, .016, .015), saturate(k.b * 1.3) * (.65 + .35 * fein));
 float gipfel = smoothstep(44, 58, m.z + (gross - .5) * 16); float sw = saturate((max(Schnee, gipfel) * 1.5 - (1 - l * 1.5) * .35 - .12) * 2) * smoothstep(.55, .80, wn.z + (mittel - .5) * .2) * (1 - .55 * acker * (1 - gipfel)) * step(.4, m.z);
 if (sw > .01) { f.Lage(FirnC, FirnN, FirnA, S, u / 4, ua / 4, ub / 4, fern, c2, n2, a2); c = lerp(c, lerp(.74, .90, c2), sw); rau = lerp(rau, .62, sw); wn = normalize(lerp(wn, normalize(n0 + float3(n2 * .7, 0)), sw)); a.r = lerp(a.r, 1, sw); }
 // Grenze des goettlichen Einflusses und Ring unter der Hand
-float d = (k.g - .5) * 80, linie = exp(-pow(d / .55, 2)) * step(.01, k.g) * step(k.g, .99); Glanz = float3(1.0, .72, .28) * linie * Grenze * (.7 + .3 * sin(T * 1.3 + (u.x + u.y) * .15)) * 2.2; if (Hand.a > .1) { float e = abs(length(u - Hand.xy) - Hand.a); Glanz += float3(1.0, .78, .40) * exp(-pow(e / (.10 + weit * .0016), 2)) * 3.5 * Hand.b; }
+float d = (k.g - .5) * 80, linie = exp(-pow(d / .55, 2)) * step(.01, k.g) * step(k.g, .99); Glanz = float3(1.0, .72, .28) * linie * Grenze * (.7 + .3 * sin(T * 1.3 + (u.x + u.y) * .15)) * 2.2; if (Hand.a > .1) { float e = abs(length(u - Hand.xy) - Hand.a); Glanz += float3(1.0, .78, .40) * exp(-pow(e / (.10 + weit * .0016), 2)) * 2.4 * Hand.b; } Glanz *= Leucht;
 Normale = wn; Rau = rau; AO = lerp(1, a.r, .85); return c;
 '''.replace('Lage0: ', ''), 3, {'Normale': 3, 'Rau': 1, 'AO': 1, 'Glanz': 3}, **ein)
     s.an(MP.MP_BASE_COLOR, c, 'return'); s.an(MP.MP_NORMAL, c, 'Normale'); s.an(MP.MP_ROUGHNESS, c, 'Rau'); s.an(MP.MP_AMBIENT_OCCLUSION, c, 'AO'); s.an(MP.MP_EMISSIVE_COLOR, c, 'Glanz'); k = s.n('Constant', r=.35); s.an(MP.MP_SPECULAR, k); s.nutzen('NANITE'); s.fertig()
@@ -176,10 +177,10 @@ float2 alle = st + g * (.55 + .6 * Wind.z);
 float bra = f.Brandung(p, T, -k.r, Wind.z) * offen; float e1 = .12; float2 gb = float2(f.Brandung(p + float2(e1, 0), T, -Tiefe.SampleLevel(TiefeSampler, uv + float2(e1, 0) / 1200, 0).r, Wind.z), f.Brandung(p + float2(0, e1), T, -Tiefe.SampleLevel(TiefeSampler, uv + float2(0, e1) / 1200, 0).r, Wind.z)); alle += (gb * offen - bra) / e1 * .8;
 // Schaum: am Saum, auf brechenden Kaemmen und bei Sturm
 float2 z = p + d.xy * 1.2; float zell = 1; for (int o = 0; o < 2; o++) { float2 b = z * (o ? 3.1 : 1.15) + T * float2(.05, .03); float2 ib = floor(b), fb = frac(b); float mn = 1, m2 = 1; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 c0 = float2(x, y); float2 h = float2(f.H(ib + c0), f.H(ib + c0 + 17.3)); h = .5 + .42 * sin(T * .6 + 6.28 * h); float dd = length(c0 + h - fb); if (dd < mn) { m2 = mn; mn = dd; } else m2 = min(m2, dd); } zell = min(zell, smoothstep(.02, .26, m2 - mn)); }
-float netz = 1 - zell, wolke = f.R(p * .55 + T * .08) * .6 + f.R(p * 1.9) * .4; float saum = smoothstep(.50, .02, tief + (wolke - .5) * .35) * (.35 + .65 * offen), kamm = smoothstep(.07, .26, bra) * offen, sturm = smoothstep(.16, .34, length(st)) * smoothstep(.55, 1.1, Wind.z) * offen * smoothstep(.48, .75, wolke);
-float sch = saturate(saum * (.55 + .8 * netz) + kamm * (.35 + netz) + sturm * (.3 + netz)); sch *= saturate(1.25 - fuss * .35); Schaum = saturate(sch) * .92; Rau = lerp(sqrt(.0022 + rest), .65, Schaum); Normale = normalize(float3(-alle * (1 - Schaum * .5), 1)); return float3(.80, .84, .86);''', 3, {'Normale': 3, 'Rau': 1, 'Schaum': 1}, P=p, Px=dx, Py=dy, T=t, Wind=w, Tiefe=tt, Blick=ct)
+float netz = 1 - zell, wolke = f.R(p * .55 + T * .08) * .6 + f.R(p * 1.9) * .4; float schwall = .5 + .5 * sin(T * .55 + f.R(p * .03) * 9), breite = .05 + .22 * schwall * offen; float saum = (1 - smoothstep(0, breite, tief + (wolke - .5) * .16)) * (.05 + .60 * offen), kamm = smoothstep(.07, .26, bra) * offen * smoothstep(.40, .68, f.R(p * .045 + T * .01) * .65 + wolke * .35), sturm = smoothstep(.16, .34, length(st)) * smoothstep(.55, 1.1, Wind.z) * offen * smoothstep(.48, .75, wolke);
+float sch = saturate(saum * (.30 + .9 * netz) + kamm * (.16 + .9 * netz) + sturm * (.3 + netz)); sch *= saturate(1.25 - fuss * .35); Schaum = saturate(sch) * .92; Rau = lerp(sqrt(.0022 + rest), .65, Schaum); Normale = normalize(float3(-alle * (1 - Schaum * .5), 1)); return float3(.80, .84, .86);''', 3, {'Normale': 3, 'Rau': 1, 'Schaum': 1}, P=p, Px=dx, Py=dy, T=t, Wind=w, Tiefe=tt, Blick=ct)
     s.an(MP.MP_BASE_COLOR, c, 'return'); s.an(MP.MP_NORMAL, c, 'Normale'); s.an(MP.MP_ROUGHNESS, c, 'Rau'); s.an(MP.MP_OPACITY, c, 'Schaum'); s.an(MP.MP_SPECULAR, s.n('Constant', r=.255)); o = s.n('SingleLayerWaterMaterialOutput')
-    for e, aus in ((s.farbe('Streuung', .00016, .00075, .00092), 'ScatteringCoefficients'), (s.farbe('Schlucken', .0052, .00105, .00062), 'AbsorptionCoefficients'), (s.zahl('Phase', .2), 'PhaseG')):
+    for e, aus in ((s.farbe('Streuung', .00004, .00017, .00023), 'ScatteringCoefficients'), (s.farbe('Schlucken', .0052, .00105, .00062), 'AbsorptionCoefficients'), (s.zahl('Phase', .2), 'PhaseG')):
         if not any(ME.connect_material_expressions(e, '', o, x) for x in (aus, ' '.join(['Scattering', 'Coefficients']) if aus[0] == 'S' else 'Absorption Coefficients' if aus[0] == 'A' else 'Phase G')): bericht.append('M_Meer: %s offen, Eingänge: %s' % (aus, list(ME.get_material_expression_input_names(o))))
     s.fertig()
 
@@ -237,7 +238,7 @@ c *= lerp(1 - Streu, 1 + Streu * .55, V.r) * lerp(.82, 1.10, gross);
 // Schmutz steigt vom Boden auf, Regen zieht Streifen, Moos waechst im Schatten
 float hoch = m.z - Grund; float dreck = smoothstep(1.3, 0, hoch + r * .9) * (1 - Glut) * (1 - .6 * Metall); c = lerp(c, c * float3(.52, .44, .34), dreck * .75); float lauf = smoothstep(.55, .8, f.R(float2((m.x + m.y) * 2.2, m.z * .16))) * (1 - abs(N.z)); c *= 1 - lauf * .22; float moos = smoothstep(.56, .72, r + .22 * N.z) * (1 - Metall) * (1 - step(.5, Tuch)) * .5; c = lerp(c, dot(c, .33) * float3(.55, .68, .25) * 1.3, moos);
 float russ = saturate(Brand * 1.5 - r * .7); c = lerp(c, float3(.015, .013, .012), russ); Rau = lerp(saturate(ARM.g * RauMal), .30, Naesse * .65 * (1 - Metall)); c *= lerp(1, .62, Naesse * (1 - Metall)); float s = saturate(Schnee * 1.7 - .25) * smoothstep(.35, .70, N.z + (r - .45) * .4) * (1 - Glut); Rau = lerp(Rau, .68, s); Met = Metall * (1 - s) * (1 - russ); AO = ARM.r;
-Licht = Glut * float3(1.0, .30, .055) * (14 + 7 * sin(T * 9 + m.x * 5) * sin(T * 13 + m.y * 4)) * lerp(.7, 1.3, V.r) + russ * float3(1, .25, .03) * smoothstep(.62, .80, f.R(m.xy * 5 + m.z * 4 + T * .25)) * 6 * step(.05, Brand) * step(Brand, .98); return lerp(c, .84, s);''', 3, {'Rau': 1, 'AO': 1, 'Met': 1, 'Licht': 3}, Farbe=(f, 'RGB'), ARM=(a, 'RGB'), V=vc, P=p, N=nv, T=s.n('Time'), Schnee=s.welt('Schnee'), Naesse=s.welt('Naesse'), Streu=s.zahl('Streu', .2), Metall=s.zahl('Metall', 0), RauMal=s.zahl('RauMal', 1), Glut=s.zahl('Glut', 0), Tuch=s.zahl('Tuch', 0), Fahne=s.zahl('Fahne', 0), Ton=s.farbe('Ton', 1, 1, 1), Ton2=(s.farbe('Ton2', 0, 0, 0, 0), 'RGBA'), Brand=brand, Team=team, Grund=grund)
+Licht = (Glut * float3(1.0, .30, .055) * (5 + 2.5 * sin(T * 9 + m.x * 5) * sin(T * 13 + m.y * 4)) * lerp(.7, 1.3, V.r) + russ * float3(1, .25, .03) * smoothstep(.62, .80, f.R(m.xy * 5 + m.z * 4 + T * .25)) * 3 * step(.05, Brand) * step(Brand, .98)) * Leucht; return lerp(c, .84, s);''', 3, {'Rau': 1, 'AO': 1, 'Met': 1, 'Licht': 3}, Farbe=(f, 'RGB'), ARM=(a, 'RGB'), V=vc, P=p, N=nv, T=s.n('Time'), Leucht=s.welt('Leucht'), Schnee=s.welt('Schnee'), Naesse=s.welt('Naesse'), Streu=s.zahl('Streu', .2), Metall=s.zahl('Metall', 0), RauMal=s.zahl('RauMal', 1), Glut=s.zahl('Glut', 0), Tuch=s.zahl('Tuch', 0), Fahne=s.zahl('Fahne', 0), Ton=s.farbe('Ton', 1, 1, 1), Ton2=(s.farbe('Ton2', 0, 0, 0, 0), 'RGBA'), Brand=brand, Team=team, Grund=grund)
     w = s.code('''if (Tuch < .5) return 0; float3 m = P * .01; float boe = .6 + .4 * sin(T * .8 + m.x * .06 + m.y * .05); float k = Tuch < 1.5 ? 5.5 : Tuch < 2.5 ? 1.6 : 9 * saturate(L.z * .01); float a = T * (Tuch < 1.5 ? 3.1 : 2.3); return float3(Wind.xy * (sin(a + m.z * 3 + dot(m.xy, Wind.xy) * 4) * .7 + (Tuch > 2.5 ? .8 : 0)), sin(a * 1.3 + m.x * 2.5 + m.y * 2.1) * .6) * k * (.15 + Wind.z) * boe * (Tuch < 1.5 ? lerp(.35, 1, Fahne) : 1);''', 3, P=p, L=lp, T=s.n('Time'), Wind=s.welt('Wind'), Tuch=s.zahl('Tuch', 0), Fahne=s.zahl('Fahne', 0))
     s.an(MP.MP_BASE_COLOR, c, 'return'); s.an(MP.MP_ROUGHNESS, c, 'Rau'); s.an(MP.MP_AMBIENT_OCCLUSION, c, 'AO'); s.an(MP.MP_METALLIC, c, 'Met'); s.an(MP.MP_EMISSIVE_COLOR, c, 'Licht'); s.an(MP.MP_NORMAL, n, 'RGB'); s.an(MP.MP_WORLD_POSITION_OFFSET, w)
     mk = s.code('float3 m = P * .01; return Bau > .999 ? 1 : step(m.z - Grund + sin(m.x * 2.1) * .12 + sin(m.y * 2.7) * .12, Bau * HoeheG);', 1, P=p, Bau=s.zahl('Bau', 1, 3), Grund=grund, HoeheG=s.zahl('HoeheG', 10, 4)); s.an(MP.MP_OPACITY_MASK, mk); s.nutzen('NANITE', 'INSTANCED_STATIC_MESHES', 'SKELETAL_MESH'); s.fertig()
@@ -264,20 +265,32 @@ def textur(i, name, pfad):
 
 
 def rauch():
-    """Teilchen: Feuer, Rauch, Funken, Regen. Eigene Daten je Teilchen: Alter, Farbe, Bild."""
-    art = '/Game/Stoffe/Bilder/'
-    for q in ('Fire/T_Fire_SubUV', 'Fire/T_Explosion_SubUV', 'Smoke/T_Smoke_SubUV'):
-        n = q.split('/')[1]
-        if not LIB.does_asset_exist(art + n): LIB.duplicate_asset('/NetworkPredictionExtras/Art/Effects/Proto/Shared/Textures/' + q, art + n)
-    for name, bild, misch, k in (('M_Feuer', 'T_Fire_SubUV', unreal.BlendMode.BLEND_ADDITIVE, 6), ('M_Rauch', 'T_Smoke_SubUV', unreal.BlendMode.BLEND_TRANSLUCENT, 8), ('M_Explosion', 'T_Explosion_SubUV', unreal.BlendMode.BLEND_TRANSLUCENT, 6), ('M_Funke', '', unreal.BlendMode.BLEND_ADDITIVE, 1)):
+    """Teilchen: Feuer, Rauch, Explosion, Funken. Alles berechnet, keine Bilder noetig. Eigene Daten je Teilchen: Alter, Farbe, Deckung."""
+    kopf = RAUSCH + '''};
+Fn f; float2 q = UV * 2 - 1; float s = Zufall * 57 + R * 3; float alter = saturate(Alter); '''
+    formen = {
+        # Flammenzunge: unten breit, oben spitz, das Muster steigt auf und franst aus
+        'M_Feuer': '''float2 p = float2(UV.x * 2.1, UV.y * 1.5 + alter * 2.1) + s; float n = f.F(p * 1.5), n2 = f.F(p * 3.7 + 9); float breit = lerp(.42, 1.0, smoothstep(0, .8, UV.y)); float2 k = float2(q.x / breit + (n - .47) * .7, q.y * .92 - .06); float d = saturate((1 - length(k)) * 1.7 + (n - .47) * 1.5 + (n2 - .47) * .8 - alter * .55); d = smoothstep(.04, .95, d) * smoothstep(1, .82, abs(q.x)) * smoothstep(1, .82, abs(q.y)); Deck = A * d;
+return (float3(1, .17, .018) * d + float3(1, .42, .07) * d * d * 2.2 + float3(1, .80, .42) * pow(d, 5) * 3.2) * float3(R, G, B) * A * 1.5 * Leucht;''',
+        # Rauch: Schwaden mit weichem Rand, die mit dem Alter zerreissen
+        'M_Rauch': '''float2 p = UV * 2.3 + s + float2(0, alter * .5); float n = f.F(p + f.F(p * 1.3) * .8), n2 = f.F(p * 3.1 + 4); float d = saturate(1 - length(q)); float w = d * 1.5 + (n - .47) * 1.3 + (n2 - .47) * .45 - .12 - alter * .30; Deck = smoothstep(0, .62, w) * smoothstep(0, .25, d) * A; return float3(R, G, B) * lerp(.72, 1.18, n);''',
+        # Feuerball: erst gluehend, dann dunkler Qualm
+        'M_Explosion': '''float2 p = UV * 2.0 + s + float2(0, alter * .7); float n = f.F(p + f.F(p * 1.6 + 3) * 1.1), n2 = f.F(p * 3.6); float d = saturate(1 - length(q)); float w = d * 1.9 + (n - .47) * 1.5 + (n2 - .47) * .6 - .15 - alter * .55; Deck = smoothstep(0, .45, w) * smoothstep(0, .2, d) * A; float h = saturate(1.25 - alter * 2.1 + (n2 - .47) * 1.6 + d * .5); return (float3(1, .20, .025) * h * 2 + float3(1, .62, .22) * h * h * h * 5) * float3(R, G, B) * Leucht + float3(.028, .024, .021) * Leucht * .30;''',
+        'M_Funke': '''float d = saturate(1 - length(q)); Deck = d; return float3(R, G, B) * (pow(d, 2.2) * 2 + pow(d, 9) * 8) * A * Leucht;'''}
+    for name, misch in (('M_Feuer', unreal.BlendMode.BLEND_ADDITIVE), ('M_Rauch', unreal.BlendMode.BLEND_TRANSLUCENT), ('M_Explosion', unreal.BlendMode.BLEND_TRANSLUCENT), ('M_Funke', unreal.BlendMode.BLEND_ADDITIVE)):
         licht = name == 'M_Rauch'; s = Stoff(name, blend_mode=misch, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT if licht else unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
         if licht: s.m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
-        d = [s.n('PerInstanceCustomData', data_index=i, const_default_value=w) for i, w in enumerate((.3, 1, 1, 1, 1))]; uv = s.n('TextureCoordinate')
-        if bild:
-            t = s.tex('Bild', art + bild, 'farbe'); dx, dy = s.ab(uv)
-            c = s.code('''float n = K * K, x = saturate(Alter) * (n - 1), i = floor(x), b = x - i; float2 a0 = float2(fmod(i, K), floor(i / K)), a1 = float2(fmod(min(i + 1, n - 1), K), floor(min(i + 1, n - 1) / K)); float4 t = lerp(Bild.SampleGrad(BildSampler, (UV + a0) / K, Dx / K, Dy / K), Bild.SampleGrad(BildSampler, (UV + a1) / K, Dx / K, Dy / K), b); float rand = smoothstep(1, .7, length(UV * 2 - 1)); ''' + {'M_Feuer': 'Deck = A * rand; return t.rgb * t.rgb * float3(R, G, B) * A * rand * 22;', 'M_Rauch': 'Deck = t.a * A * rand; return float3(R, G, B);', 'M_Explosion': 'Deck = t.a * A * rand; return t.rgb * t.rgb * float3(R, G, B) * 30;'}[name], 3, {'Deck': 1}, K=s.zahl('Felder', k), Alter=d[0], R=d[1], G=d[2], B=d[3], A=d[4], UV=uv, Dx=dx, Dy=dy, Bild=t)
-        else: c = s.code('float2 q = UV * 2 - 1; float d = saturate(1 - length(q)); Deck = d; return float3(R, G, B) * (pow(d, 2.2) * 3 + pow(d, 9) * 12) * A;', 3, {'Deck': 1}, R=d[1], G=d[2], B=d[3], A=d[4], UV=uv)
+        d = [s.n('PerInstanceCustomData', data_index=i, const_default_value=w) for i, w in enumerate((.3, 1, 1, 1, 1))]
+        c = s.code(kopf + formen[name], 3, {'Deck': 1}, Leucht=s.welt('Leucht'), Alter=d[0], R=d[1], G=d[2], B=d[3], A=d[4], UV=s.n('TextureCoordinate'), Zufall=s.n('PerInstanceRandom'))
         s.an(MP.MP_BASE_COLOR if licht else MP.MP_EMISSIVE_COLOR, c, 'return'); s.an(MP.MP_OPACITY, c, 'Deck'); s.nutzen('INSTANCED_STATIC_MESHES'); s.fertig()
+
+
+def schirm():
+    """Schutzkuppel: am Rand hell, in der Mitte fast unsichtbar, mit wandernden Waben."""
+    s = Stoff('M_Schirm', blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    c = s.code(RAUSCH + '''};
+Fn f; float3 m = P * .01; float rand = pow(1 - saturate(abs(dot(normalize(N), normalize(V)))), 3); float2 q = float2(atan2(N.y, N.x) * 9, N.z * 12); float w = f.R(q + T * float2(.15, .4)) * f.R(q * 2.3 - T * .3); float kante = exp(-pow((m.z - .2) * .8, 2)); return float3(.30, .62, 1.0) * (rand * 1.3 + w * .35 + .03 + kante * .2) * Leucht;''', 3, P=s.ort(), N=s.n('VertexNormalWS'), V=s.n('CameraVectorWS'), T=s.n('Time'), Leucht=s.welt('Leucht'))
+    s.an(MP.MP_EMISSIVE_COLOR, c); s.fertig()
 
 
 def natur():
@@ -307,13 +320,13 @@ def natur():
                 else: werte = dict(Hoehe=hoehe, Biegen=34, Moos=.5 if baum else .6) if baum else dict(Moos=.25 if 'coast' in name or 'sand' in name else .0 if name.startswith(('wooden', 'wicker', 'kite')) else .6, Gipfel=0 if name.startswith(('wooden', 'wicker', 'kite')) else 1)
                 for q, w in werte.items(): ME.set_material_instance_scalar_parameter_value(i, q, w)
                 ME.update_material_instance(i); LIB.save_loaded_asset(i); stoffe.append(i)
-            unreal.Werkzeug.setze_stoffe(netz, stoffe, 2 if baum else 1 if busch or gras else 0)
+            if hasattr(unreal.Werkzeug, 'setze_stoffe') and not os.environ.get('NUR_STOFFE'): unreal.Werkzeug.setze_stoffe(netz, stoffe, 2 if baum else 1 if busch or gras else 0)
         bericht.append('Natur %s ok' % name)
 
 
 if __name__ == '__main__':
     sammlung()
-    for name, f in (('boden', boden), ('meer', meer), ('pflanze', pflanze), ('fest', fest), ('festwind', lambda: fest('M_FestWind', True)), ('bau', bau), ('rauch', rauch), ('natur', natur)):
+    for name, f in (('boden', boden), ('meer', meer), ('pflanze', pflanze), ('fest', fest), ('festwind', lambda: fest('M_FestWind', True)), ('bau', bau), ('rauch', rauch), ('schirm', schirm), ('natur', natur)):
         if NUR and name not in NUR: continue
         try: f()
         except Exception as e:

@@ -2,7 +2,18 @@
 
 Ein Aufbauspiel, in dem du als Gott über eine Insel wachst. Du beginnst mit zehn Menschen und einem Lagerfeuer und gewinnst fünf Aztekenstädte, mit Güte oder mit Furcht.
 
-## Öffnen
+## Unreal-Version
+
+Im Ordner `Unreal` liegt die aktuelle Fassung für Unreal Engine 5.9. Die Unity-Fassung im Rest dieses Repositorys wird nicht weitergeführt.
+
+- `Unreal/Goetterhand/Source/Goetterhand/Kern`: Welt, Spielregeln und Speichern, ohne Unreal lauffähig
+- `Unreal/Goetterhand/Source/Goetterhand/Spiel`: Darstellung, Hand, Kamera, Ton, Oberfläche und Menü
+- `Unreal/Goetterhand/Modelle`: Gebäude und Ausrüstung
+- `Unreal/Werkzeuge`: laden die Naturmodelle, importieren alles und erzeugen Materialien, Gelände und Figuren
+
+Nicht enthalten sind Epics Figuren (`Content/Characters/Mannequins`). Sie liegen der Engine bei und werden aus `Templates/TemplateResources/High/Characters/Content` in das Projekt kopiert. Materialien und Gelände entstehen durch die Werkzeuge.
+
+## Öffnen (Unity-Fassung)
 
 1. [Unity Hub](https://unity.com/download) installieren und anmelden. Die kostenlose Personal-Lizenz reicht.
 2. Im Hub die Version **6000.3.31f1** (Unity 6.3 LTS) installieren. Eine neuere 6000.3-Version geht ebenfalls.

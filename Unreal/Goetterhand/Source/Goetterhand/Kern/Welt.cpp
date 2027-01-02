@@ -1,5 +1,6 @@
 #include "Welt.h"
 #include <algorithm>
+#include <functional>
 
 namespace Goetter
 {
@@ -113,6 +114,20 @@ Baum* Welt::NaechsterBaum(V2 p, float max)
 Wege::Wege(const Welt& welt) : w(welt), frei(size_t(G * G)), g(size_t(G * G)), von(size_t(G * G)), stempel(size_t(G * G))
 {
 	for (int k = 0; k < G * G; k++) frei[size_t(k)] = w.Begehbar(P(k)) && w.Begehbar(P(k) + V2{1.5f, 1.5f});
+	// Zusammenhängende Flächen nummerieren: ob es überhaupt einen Weg gibt, steht damit sofort fest
+	flaeche.assign(size_t(G * G), -1); std::vector<int> stapel; int nr = 0;
+	for (int k = 0; k < G * G; k++)
+	{
+		if (!frei[size_t(k)] || flaeche[size_t(k)] >= 0) continue;
+		flaeche[size_t(k)] = nr; stapel.push_back(k);
+		while (!stapel.empty())
+		{
+			const int c = stapel.back(); stapel.pop_back(); const int cx = c % G, cy = c / G;
+			const auto dazu = [&](int x, int y) { if (x < 0 || y < 0 || x >= G || y >= G) return; const int q = y * G + x; if (frei[size_t(q)] && flaeche[size_t(q)] < 0) { flaeche[size_t(q)] = nr; stapel.push_back(q); } };
+			dazu(cx - 1, cy); dazu(cx + 1, cy); dazu(cx, cy - 1); dazu(cx, cy + 1);
+		}
+		nr++;
+	}
 }
 bool Wege::Direkt(V2 a, V2 b) const
 {
@@ -129,11 +144,13 @@ int Wege::Nahe(int k) const
 bool Wege::Suche(V2 a, V2 b, std::vector<V2>& aus)
 {
 	aus.clear(); if (Direkt(a, b)) { aus.push_back(b); return true; }
-	const int s = Nahe(K(a)), e = Nahe(K(b)); if (s < 0 || e < 0) return false;
-	lauf++; offen.clear(); g[size_t(s)] = 0; von[size_t(s)] = -1; stempel[size_t(s)] = lauf; offen.emplace(0.f, s); const V2 pe = P(e); int schritte = 0;
-	while (!offen.empty() && schritte++ < 30000)
+	const int s = Nahe(K(a)), e = Nahe(K(b)); if (s < 0 || e < 0 || flaeche[size_t(s)] != flaeche[size_t(e)]) return false;
+	const auto spaeter = std::greater<std::pair<float, int>>(); const auto lege = [&](float f, int k) { offen.emplace_back(f, k); std::push_heap(offen.begin(), offen.end(), spaeter); };
+	lauf++; offen.clear(); g[size_t(s)] = 0; von[size_t(s)] = -1; stempel[size_t(s)] = lauf; lege(0.f, s); const V2 pe = P(e); int schritte = 0;
+	while (!offen.empty() && schritte++ < 60000)
 	{
-		const int k = offen.begin()->second; offen.erase(offen.begin());
+		const auto [fk, k] = offen.front(); std::pop_heap(offen.begin(), offen.end(), spaeter); offen.pop_back();
+		if (fk > g[size_t(k)] + Abstand(P(k), pe) + .01f) continue; // veralteter Eintrag
 		if (k == e)
 		{
 			std::vector<V2> l{b}; for (int q = von[size_t(k)]; q >= 0 && q != s; q = von[size_t(q)]) l.push_back(P(q));
@@ -150,7 +167,7 @@ bool Wege::Suche(V2 a, V2 b, std::vector<V2>& aus)
 			if (schraeg && (!frei[size_t(ky * G + x)] || !frei[size_t(y * G + kx)])) continue;
 			const float c = g[size_t(k)] + (schraeg ? 1.4142f : 1) * Z;
 			if (stempel[size_t(q)] == lauf && g[size_t(q)] <= c) continue;
-			stempel[size_t(q)] = lauf; g[size_t(q)] = c; von[size_t(q)] = k; offen.emplace(c + Abstand(P(q), pe), q);
+			stempel[size_t(q)] = lauf; g[size_t(q)] = c; von[size_t(q)] = k; lege(c + Abstand(P(q), pe), q);
 		}
 	}
 	return false;
